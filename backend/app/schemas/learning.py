@@ -14,6 +14,7 @@ class VocabularyRead(BaseModel):
     id: str
     term: str
     normalized_term: str
+    base_definition: str | None = None
     mastery_level: int
     status: str
     next_review_at: datetime | None = None
