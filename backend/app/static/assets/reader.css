@@ -1,0 +1,26 @@
+.shelf {margin-bottom: 16px;}
+.shelf-search {display: flex; align-items: center; gap: 8px; flex-wrap: wrap;}
+.shelf-search .field {flex: 1 1 160px;}
+.shelf-list {display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,190px),1fr)); gap: 4px 18px; margin: 8px 0;}
+.shelf-book {display: grid; gap: 5px; align-content: start; text-align: left; background: white; border-bottom: 1px solid var(--line); padding: 12px 0; color: var(--ink);}
+.shelf-book strong {font-family: Georgia, "Times New Roman", serif; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere;}
+.shelf-book span, .shelf-pager, .chapter-bar label {color: #53695c; font-size: 12px;}
+.shelf-book:hover strong {text-decoration: underline;}
+.shelf-pager, .chapter-bar {display: flex; align-items: center; gap: 8px; flex-wrap: wrap;}
+.shelf-pager [role="status"] {margin-right: auto;}
+.shelf-pager button:disabled, .chapter-bar button:disabled {opacity: .45; cursor: default;}
+.chapter-bar {padding: 7px 22px; border-bottom: 1px solid var(--line);}
+.chapter-bar select {max-width: min(100%,360px); min-width: 0; flex: 1;}
+.chapter-bar[hidden] {display: none;}
+.reader-visible {overflow: hidden;}
+.reader-content {flex: 1; min-height: 0; overflow-anchor: none; overscroll-behavior: contain;}
+.reader-content p[data-block-no] {font-family: Georgia, "Times New Roman", serif; margin: 0 0 1.1em; overflow-wrap: anywhere;}
+.reader button:focus-visible, .shelf button:focus-visible {outline: 2px solid #365a42; outline-offset: 2px;}
+@media(max-width:760px) {
+  .reader-head {gap: 7px; padding: 10px 14px;}
+  .reader-tools {gap: 5px;}
+  .chapter-bar {padding: 5px 14px;}
+  .reader-content {padding: 16px 18px 32px;}
+  .reader-head .reader-title {max-height: 3em; overflow: auto;}
+  .reader {height: min(94dvh,900px);}
+}
