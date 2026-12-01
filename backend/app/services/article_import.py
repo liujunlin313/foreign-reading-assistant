@@ -27,19 +27,22 @@ def sentences_with_offsets(text: str, base: int):
         left = len(text[start:]) - len(text[start:].lstrip())
         yield value, base + start + left, base + len(text.rstrip())
 
-def import_article(db: Session, user_id: str, payload: dict):
+def import_article(db: Session, user_id: str, payload: dict, *, commit: bool = True):
     content = clean_text(payload["content"])
     if not content: raise ValueError("Article content is empty")
     digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
-    same = db.scalar(select(Article).where(Article.user_id == user_id, Article.content_hash == digest,
-        ((Article.title == payload["title"]) | (Article.source_url == payload.get("source_url")))))
+    identity = (Article.source_url == payload["source_url"] if payload.get("source_url")
+                else Article.title == payload["title"])
+    same = db.scalar(select(Article).where(Article.user_id == user_id,
+                                          Article.content_hash == digest, identity))
     if same: return same, "duplicate"
     article = db.scalar(select(Article).where(Article.user_id == user_id, Article.source_url == payload.get("source_url"))) if payload.get("source_url") else None
     action = "updated" if article else "created"
     if article is None:
         article = Article(user_id=user_id, title=payload["title"], source_type=payload.get("source_type", "upload"))
         db.add(article); db.flush()
-    for key in ("title", "author", "source_name", "source_url", "category", "language", "published_at"):
+    for key in ("title", "author", "source_name", "source_url", "category", "language",
+                "published_at", "license_name", "copyright_status"):
         if key in payload and payload[key] is not None: setattr(article, key, payload[key])
     number = (db.scalar(select(ArticleVersion.version_number).where(ArticleVersion.article_id == article.id).order_by(ArticleVersion.version_number.desc()).limit(1)) or 0) + 1
     paras = [m for m in re.finditer(r"\S(?:.*?\S)?(?=\n\s*\n|$)", content, re.S)]
@@ -56,5 +59,8 @@ def import_article(db: Session, user_id: str, payload: dict):
             count += 1
     version.sentence_count = count; article.current_version_id = version.id; article.content_hash = digest; article.status = "ready"
     article.difficulty_level, article.difficulty_detail = reading_difficulty(content)
-    db.commit(); db.refresh(article)
+    db.flush()
+    if commit:
+        db.commit()
+        db.refresh(article)
     return article, action

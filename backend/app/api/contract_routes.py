@@ -8,9 +8,13 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.api.concordance import router as concordance_router
+from app.api.wordbook import router as wordbook_router
+from app.api.activity import router as activity_router
 
 router = APIRouter()
 router.include_router(concordance_router)
+router.include_router(wordbook_router)
+router.include_router(activity_router)
 
 def pending():
     raise HTTPException(status_code=501, detail="接口契约已定义，业务 Service 尚未接入")
@@ -65,11 +69,6 @@ def archive_article(article_id: str): pending()
 @router.get("/articles/{article_id}/versions", tags=["articles"])
 def article_versions(article_id: str): pending()
 
-@router.get("/crawler/tasks/{task_id}", tags=["crawler"])
-def crawler_task(task_id: str): pending()
-@router.post("/crawler/tasks/{task_id}/retry", tags=["crawler"])
-def retry_crawler_task(task_id: str): pending()
-
 @router.get("/reading/{article_id}", tags=["reading"])
 def reading_article(article_id: str): pending()
 @router.get("/reading/{article_id}/paragraphs", tags=["reading"])
@@ -94,12 +93,6 @@ def delete_annotation(annotation_id: str): pending()
 
 @router.get("/vocabulary/{vocabulary_id}", tags=["vocabulary"])
 def vocabulary_detail(vocabulary_id: str): pending()
-@router.patch("/vocabulary/{vocabulary_id}", tags=["vocabulary"])
-def patch_vocabulary(vocabulary_id: str, payload: dict[str, Any]): pending()
-@router.delete("/vocabulary/{vocabulary_id}", tags=["vocabulary"])
-def delete_vocabulary(vocabulary_id: str): pending()
-@router.get("/vocabulary/{vocabulary_id}/sources", tags=["vocabulary"])
-def vocabulary_sources(vocabulary_id: str): pending()
 @router.post("/vocabulary/{vocabulary_id}/review", tags=["vocabulary"])
 def vocabulary_review(vocabulary_id: str, payload: ReviewRequest): pending()
 
@@ -123,8 +116,6 @@ def search_suggestions(q: str = ""): pending()
 
 @router.get("/learning/dashboard", tags=["learning"])
 def learning_dashboard(): pending()
-@router.get("/learning/calendar", tags=["learning"])
-def learning_calendar(month: str | None = None): pending()
 @router.get("/learning/reviews/today", tags=["learning"])
 def today_reviews(): pending()
 @router.get("/learning/statistics", tags=["learning"])

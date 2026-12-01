@@ -1,0 +1,33 @@
+import pytest
+from app.services import plos
+
+XML = b"""<article xml:lang="en" xmlns:xlink="http://www.w3.org/1999/xlink">
+<front><article-meta><article-id pub-id-type="pmcid">PMC42</article-id>
+<article-id pub-id-type="doi">10.1371/journal.pone.12345</article-id>
+<title-group><article-title>Solar <italic>fields</italic></article-title></title-group>
+<contrib-group><contrib contrib-type="author"><name><surname>River</surname>
+<given-names>June</given-names></name></contrib></contrib-group>
+<pub-date><year>2025</year><month>02</month><day>20</day></pub-date>
+<permissions><license xlink:href="https://creativecommons.org/licenses/by/4.0/"/></permissions>
+</article-meta></front><body><sec><title>Results</title><p>The <italic>first</italic> result.</p>
+<fig><caption><p>Diagram caption.</p></caption></fig><p>Another result.</p></sec></body>
+<back><ref-list><p>References.</p></ref-list></back></article>"""
+
+
+def test_plos_extracts_readable_body_and_attribution():
+    paper = plos.parse_article(XML, "PMC42")
+    assert paper["title"] == "Solar fields"
+    assert paper["content"] == "The first result.\n\nAnother result."
+    assert paper["published_at"].year == 2025
+    assert paper["author"] == "June River"
+    assert paper["source_url"].endswith("/PMC42")
+    assert paper["license_name"].startswith("https://creativecommons.org/")
+
+
+@pytest.mark.parametrize("replace", [
+    (b"/by/", b"/by-nc-nd/"), (b"journal.pone", b"other"), (b"PMC42", b"PMC41"),
+])
+def test_plos_rejects_unlicensed_and_mismatched_records(replace):
+    with pytest.raises(plos.SourceError):
+        plos.parse_article(XML.replace(*replace), "PMC42")
+

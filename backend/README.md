@@ -25,3 +25,9 @@ if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Desti
 工作台支持粘贴正文、上传 TXT、DOCX 和带文字层的 PDF，上传文件最大 20 MB。导入后可阅读文章、记录进度、收藏生词和添加笔记。扫描 PDF 需要先做 OCR。
 
 书库节选的导入命令见[仓库使用说明](../README.md)。示例文章、演示步骤和接口历史资料见[教学文章](../demo/)、[演示讲稿](../docs/DEMO_SCRIPT.md)与[交付报告](../docs/)。
+
+## 获取在线期刊文章
+
+学习服务通过 Europe PMC 检索 PLOS ONE 的开放英文文章，可用英文主题 `solar energy` 体验。`GET /api/v1/periodicals/search?q=solar%20energy` 返回标题、作者、日期和 PMC 编号。向 `POST /api/v1/periodicals/acquire` 提交 `{"id":"PMC13225426"}` 后，使用返回的 `article_id` 打开正文。导入会保留出处及可识别的 CC BY 或 CC0 许可，复取相同内容返回已有文章，更新的正文保留为新版本。
+
+在 `GET /api/v1/periodicals/tasks/PMC13225426` 查看导入次数、状态和错误。来源超时或临时中断后可再次获取，也可以调用 `POST /api/v1/periodicals/tasks/PMC13225426/retry`。若直接提交链接，`POST /api/v1/crawler/fetch` 接受 Europe PMC 的 `https://europepmc.org/articles/PMC…` 链接。
