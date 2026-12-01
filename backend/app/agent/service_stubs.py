@@ -1,5 +1,6 @@
 """Dependency-injected business tools. Unsupported tools fail closed, never fake success."""
 import hashlib, re, json
+from reading_metrics import reading_difficulty
 from datetime import datetime, timezone, timedelta
 from sqlalchemy import select, text
 from app.core.config import settings
@@ -36,11 +37,8 @@ def build_services(db, deepseek=None):
         ps=db.scalars(select(Paragraph).where(Paragraph.version_id==v.id).order_by(Paragraph.paragraph_index)).all()
         return {'article_id':a.id,'version_id':v.id,'title':a.title,'source_url':a.source_url,'paragraphs':[{'id':p.id,'paragraph_index':p.paragraph_index,'content':p.content,'char_start':p.char_start,'char_end':p.char_end} for p in ps]}
     def evaluate_difficulty(article_id):
-        a=_article(article_id); v=_version(a); words=re.findall(r"[A-Za-z]+(?:['-][A-Za-z]+)?",v.plain_text)
-        sentences=re.split(r'(?<=[.!?])\s+',v.plain_text.strip()) if v.plain_text.strip() else []
-        avg=len(words)/max(len(sentences),1); long=sum(len(w)>=9 for w in words)/max(len(words),1)
-        score=min(100,round(avg*2.0+long*100+len(words)/30,1)); level=max(1,min(5,round(score/20)+1))
-        detail={'score':score,'average_sentence_words':round(avg,2),'long_word_ratio':round(long,3),'word_count':len(words),'method':'transparent_heuristic_v1'}
+        a = _article(article_id)
+        level, detail = reading_difficulty(_version(a).plain_text)
         a.difficulty_level=level; a.difficulty_detail=detail; db.commit()
         return {'article_id':a.id,'difficulty_level':level,'components':detail,'note':'项目内部启发式估算，不代表官方考试难度认证'}
     async def _analysis(kind,system_prompt,prompt,input_text,context=''):
