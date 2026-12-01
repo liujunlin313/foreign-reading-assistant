@@ -1,5 +1,7 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
+from app.api.library import router as library_router
 from fastapi.responses import HTMLResponse
 from pathlib import Path
 from app.core.config import settings
@@ -20,6 +22,8 @@ app = FastAPI(
     description="知阅 LinguaFlow — AI 外刊阅读与英语学习助手",
     lifespan=lifespan,
 )
+app.mount("/assets", StaticFiles(directory=Path(__file__).parent / "static" / "assets"), name="assets")
+app.include_router(library_router, prefix="/api/v1")
 app.include_router(router, prefix="/api/v1")
 app.include_router(periodicals_router, prefix="/api/v1")
 app.include_router(contract_router, prefix="/api/v1")

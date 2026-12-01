@@ -279,3 +279,23 @@ class StudyRecord(Base):
     metadata_json: Mapped[dict] = mapped_column("metadata", JSON, default=dict, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     __table_args__ = (Index("ix_study_user_created", "user_id", "created_at"),)
+
+
+class VocabularyPassage(Base):
+    """The offsets are Unicode code points within one versioned paragraph."""
+    __tablename__ = "vocabulary_passages"
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
+    vocabulary_id: Mapped[str] = mapped_column(ForeignKey("vocabularies.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(12))
+    material_id: Mapped[str] = mapped_column(String(128))
+    version_id: Mapped[str] = mapped_column(String(128))
+    title: Mapped[str] = mapped_column(String(500))
+    section: Mapped[int] = mapped_column(Integer)
+    block_no: Mapped[int] = mapped_column(Integer)
+    paragraph_id: Mapped[str | None] = mapped_column(String(64))
+    start: Mapped[int] = mapped_column(Integer)
+    end: Mapped[int] = mapped_column(Integer)
+    context_text: Mapped[str] = mapped_column(Text)
+    added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    __table_args__ = (UniqueConstraint("vocabulary_id", "kind", "material_id", "version_id",
+                                       "section", "block_no", "start", "end"),)

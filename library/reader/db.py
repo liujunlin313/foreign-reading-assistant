@@ -2,6 +2,7 @@
 """PostgreSQL persistence for book metadata, versions and pageable text."""
 import hashlib
 import os
+import re
 from pathlib import Path
 
 import psycopg
@@ -102,6 +103,18 @@ def find_local(conn, query, limit=12):
         """, (key, key + " %", f"%{key}%", f"%{key}%", f"%{key}%", limit)).fetchall()
 
 
+def bookshelf(conn, query, offset, limit):
+    key = normalize(query)
+    numeric_id = int(key) if key.isascii() and key.isdigit() and len(key) <= 9 else 0
+    rows = conn.execute(f"""
+        SELECT {BOOK_FIELDS} FROM books
+        WHERE (%s = '' OR id = %s OR normalized_title LIKE %s OR normalized_authors LIKE %s)
+        ORDER BY (normalized_title = %s) DESC, downloads DESC, id
+        LIMIT %s OFFSET %s
+        """, (key, numeric_id, f"%{key}%", f"%{key}%", key, limit + 1, offset)).fetchall()
+    return {"books": rows[:limit], "next_offset": offset + limit if len(rows) > limit else None}
+
+
 def contents(conn, book_id, version=None):
     book = get_book(conn, book_id)
     if not book:
@@ -133,6 +146,31 @@ def read_page(conn, book_id, section, offset, limit, version=None):
     end = offset + len(rows)
     return {"book_id": book_id, "version_id": version, "section_no": section, "blocks": rows,
             "next_offset": end if end < info["block_count"] else None}
+
+
+def word_contexts(conn, book_id, version, term, offset, limit):
+    book = get_book(conn, book_id)
+    if not book:
+        return None
+    version = version or book["current_version"]
+    if not conn.execute("SELECT 1 FROM book_versions WHERE book_id=%s AND version_id=%s",
+                        (book_id, version)).fetchone():
+        return None
+    pattern = re.compile(r"(?<!\w)" + re.escape(term) + r"(?!\w)", re.IGNORECASE)
+    matches, total = [], 0
+    # A named cursor bounds memory even for the most frequent word in a long book.
+    with conn.transaction(), conn.cursor(name="concordance_blocks") as cursor:
+        cursor.execute("""SELECT section_no, block_no, body FROM blocks
+                          WHERE book_id=%s AND version_id=%s
+                          ORDER BY section_no, block_no""", (book_id, version))
+        for row in cursor:
+            for hit in pattern.finditer(row["body"]):
+                if offset <= total < offset + limit:
+                    matches.append({"section": row["section_no"], "block_no": row["block_no"],
+                                    "start": hit.start(), "end": hit.end(), "text": row["body"]})
+                total += 1
+    return {"book_id": book_id, "version_id": version, "frequency": total, "matches": matches,
+            "next_offset": offset + limit if offset + limit < total else None}
 
 
 def stats(conn):

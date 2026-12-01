@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
-from sqlalchemy import select
+from sqlalchemy import select, text, or_
 from app.core.database import get_db
 from app.core.config import settings
 from app.models.entities import User, Article, ArticleVersion, Paragraph, Sentence, Vocabulary, VocabularySource, AgentTask, ReadingProgress
@@ -104,23 +104,42 @@ async def upload_article(request: Request, title: str | None = None, filename: s
 @router.get("/articles/search")
 def search_articles(q: str, source_name: str | None = None, difficulty_min: int | None = None, difficulty_max: int | None = None, limit: int = 20, db: Session = Depends(get_db)):
     ensure_user(db)
-    try:
-        rows = db.execute(__import__('sqlalchemy').text("SELECT article_id, content, bm25(paragraph_fts) rank FROM paragraph_fts WHERE paragraph_fts MATCH :q ORDER BY rank LIMIT :lim"), {"q": q, "lim": limit}).mappings().all()
-    except Exception: rows = []
-    ids = [r["article_id"] for r in rows]
-    stmt = select(Article).where(Article.user_id == settings.default_user_id, Article.status == "ready")
-    if ids: stmt = stmt.where(Article.id.in_(ids))
+    query = q.strip()
+    if not query or len(query) > 200 or not 1 <= limit <= 100:
+        raise HTTPException(422, "请输入 1–200 个字符，结果上限为 100")
+    # Quote each word as FTS data so punctuation and operators in a title are literal.
+    phrase = " AND ".join('"' + token.replace('"', '""') + '"' for token in query.split())
+    rows = db.execute(text("""
+        SELECT f.article_id, f.content FROM paragraph_fts AS f
+        JOIN articles AS a ON a.current_version_id = f.version_id
+        WHERE paragraph_fts MATCH :phrase AND a.user_id = :user AND NOT a.is_archived
+        ORDER BY bm25(paragraph_fts) LIMIT :cap
+    """), {"phrase": phrase, "user": settings.default_user_id, "cap": limit * 10}).mappings().all()
+    snippets = {}
+    for row in rows:
+        hits = snippets.setdefault(row["article_id"], [])
+        if len(hits) < 3:
+            hits.append(row["content"])
+    stmt = select(Article).where(
+        Article.user_id == settings.default_user_id, Article.status == "ready", Article.is_archived.is_(False),
+        or_(Article.id.in_(snippets.keys()), Article.title.icontains(query, autoescape=True)),
+    )
     if source_name: stmt = stmt.where(Article.source_name == source_name)
     if difficulty_min is not None: stmt = stmt.where(Article.difficulty_level >= difficulty_min)
     if difficulty_max is not None: stmt = stmt.where(Article.difficulty_level <= difficulty_max)
-    articles = db.scalars(stmt.limit(limit)).all()
-    return {"articles": [{"id": a.id, "title": a.title, "source_name": a.source_name, "paragraphs": [r["content"] for r in rows if r["article_id"] == a.id]} for a in articles], "total": len(articles)}
+    articles = db.scalars(stmt.order_by(Article.title, Article.id).limit(limit)).all()
+    return {"articles": [{"id": a.id, "title": a.title, "source_name": a.source_name, "source_url": a.source_url,
+                          "difficulty_level": a.difficulty_level, "paragraphs": snippets.get(a.id, [])}
+                         for a in articles], "total": len(articles)}
+
 
 @router.get("/articles/{article_id}/content", response_model=ArticleContentRead)
-def article_content(article_id: str, db: Session = Depends(get_db)):
+def article_content(article_id: str, db: Session = Depends(get_db), version: str | None = None):
     article = db.scalar(select(Article).where(Article.id == article_id, Article.user_id == settings.default_user_id))
     if not article: raise HTTPException(404, "文章不存在")
-    version = db.get(ArticleVersion, article.current_version_id)
+    version = db.get(ArticleVersion, version or article.current_version_id)
+    if version is None or version.article_id != article.id:
+        raise HTTPException(404, "未找到指定文章版本")
     paras = db.scalars(select(Paragraph).where(Paragraph.version_id == version.id).order_by(Paragraph.paragraph_index)).all()
     return {"article_id": article.id, "version_id": version.id, "title": article.title,
             "paragraphs": [{"id": p.id, "paragraph_index": p.paragraph_index, "content": p.content,
