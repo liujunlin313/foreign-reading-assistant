@@ -45,11 +45,17 @@ def serve(port):
                             raise ValueError("Query too long")
                         self.reply(200, db.bookshelf(conn, term.strip(), offset, limit))
                         return
-                    match = re.fullmatch(r"/books/([0-9]+)/(contents|read)", url.path)
+                    match = re.fullmatch(r"/books/([0-9]+)/(contents|read|contexts)", url.path)
                     if match:
                         book = service.positive_id(match[1])
                         if match[2] == "contents":
                             result = db.contents(conn, book, value("version"))
+                        elif match[2] == "contexts":
+                            term = value("term", "").strip()
+                            offset, limit = int(value("offset", 0)), int(value("limit", 20))
+                            if not term or len(term) > 100 or offset < 0 or not 1 <= limit <= 100:
+                                raise ValueError("Invalid term or result window")
+                            result = db.word_contexts(conn, book, value("version"), term, offset, limit)
                         else:
                             section, offset, limit = int(value("section", 0)), int(value("offset", 0)), int(value("limit", 30))
                             service.pagination(section, offset, limit)

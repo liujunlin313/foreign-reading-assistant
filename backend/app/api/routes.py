@@ -134,10 +134,12 @@ def search_articles(q: str, source_name: str | None = None, difficulty_min: int 
 
 
 @router.get("/articles/{article_id}/content", response_model=ArticleContentRead)
-def article_content(article_id: str, db: Session = Depends(get_db)):
+def article_content(article_id: str, db: Session = Depends(get_db), version: str | None = None):
     article = db.scalar(select(Article).where(Article.id == article_id, Article.user_id == settings.default_user_id))
     if not article: raise HTTPException(404, "文章不存在")
-    version = db.get(ArticleVersion, article.current_version_id)
+    version = db.get(ArticleVersion, version or article.current_version_id)
+    if version is None or version.article_id != article.id:
+        raise HTTPException(404, "未找到指定文章版本")
     paras = db.scalars(select(Paragraph).where(Paragraph.version_id == version.id).order_by(Paragraph.paragraph_index)).all()
     return {"article_id": article.id, "version_id": version.id, "title": article.title,
             "paragraphs": [{"id": p.id, "paragraph_index": p.paragraph_index, "content": p.content,
