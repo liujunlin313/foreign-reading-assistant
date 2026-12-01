@@ -28,6 +28,6 @@ if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Desti
 
 ## 获取在线期刊文章
 
-学习服务通过 Europe PMC 检索 PLOS ONE 的开放英文文章，可用英文主题 `solar energy` 体验。`GET /api/v1/periodicals/search?q=solar%20energy` 返回标题、作者、日期和 PMC 编号。向 `POST /api/v1/periodicals/acquire` 提交 `{"id":"PMC13225426"}` 后，使用返回的 `article_id` 打开正文。导入会保留出处及可识别的 CC BY 或 CC0 许可，复取相同内容返回已有文章，更新的正文保留为新版本。
+学习服务通过 Europe PMC 检索 PLOS ONE 的开放英文文章，可用英文主题 `solar energy` 体验。`GET /api/v1/periodicals/search?q=solar%20energy` 返回标题、作者、日期和 PMC 编号。向 `POST /api/v1/periodicals/acquire` 提交 `{"id":"PMC13225426"}` 后，使用返回的 `article_id` 打开正文。浏览器获取时传入 `prefer_local: true`，已有文章直接打开。省略该选项时会重新向刊源检查版本。导入会保留出处及可识别的 CC BY 或 CC0 许可，复取相同内容返回已有文章，更新的正文保留为新版本。
 
 在 `GET /api/v1/periodicals/tasks/PMC13225426` 查看导入次数、状态和错误。来源超时或临时中断后可再次获取，也可以调用 `POST /api/v1/periodicals/tasks/PMC13225426/retry`。若直接提交链接，`POST /api/v1/crawler/fetch` 接受 Europe PMC 的 `https://europepmc.org/articles/PMC…` 链接。

@@ -72,11 +72,11 @@
     status.textContent = '正在获取正文并入库…';
     try {
       const saved = await request(API + '/periodicals/acquire', {method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({id:item.id})});
+        body:JSON.stringify({id:item.id,prefer_local:true})});
       if (!saved.article_id) throw Error(saved.message || '刊源未返回可读正文');
       if (serial !== revision) return;
       const target = {kind:'article',id:saved.article_id,source_url:item.url,source_name:item.source};
-      status.textContent = saved.status === 'duplicate' ? '本机已有此版本' : saved.status === 'updated' ? '已保存更新版本' : '已存入本机文章库';
+      status.textContent = saved.status === 'local' ? '已打开本机保存的版本' : saved.status === 'duplicate' ? '本机已有此版本' : saved.status === 'updated' ? '已保存更新版本' : '已存入本机文章库';
       btn.textContent = '打开文章';
       btn.onclick = () => LinguaReader.open(target);
       loadArticles();

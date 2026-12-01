@@ -62,3 +62,14 @@ def test_unrecognized_url_rejected_before_network(db, monkeypatch):
         api.acquire_url("https://example.com/articles/PMC42", db)
     assert error.value.status_code == 422
 
+
+
+def test_reopen_saved_article_without_contacting_publisher(db, monkeypatch):
+    monkeypatch.setattr(plos, "download", lambda source_id: {
+        "title": "Coastal birds", "content": "Birds rest on the shore.", "source_name": plos.JOURNAL,
+        "source_url": plos.source_url(source_id)})
+    first = api.acquire(api.Selection(id="PMC42", prefer_local=True), db)
+    monkeypatch.setattr(plos, "download", lambda _: pytest.fail("cached reads require no network"))
+    reopened = api.acquire(api.Selection(id="PMC42", prefer_local=True), db)
+    assert reopened["status"] == "local" and reopened["article_id"] == first["article_id"]
+    assert db.query(ArticleVersion).count() == 1

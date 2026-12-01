@@ -5,14 +5,14 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import update
+from sqlalchemy import select, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
 from app.core.database import get_db
-from app.models.entities import PeriodicalTask, User
+from app.models.entities import Article, PeriodicalTask, User
 from app.services import plos
 from app.services.article_import import import_article
 
@@ -21,6 +21,7 @@ router = APIRouter(tags=["periodicals"])
 
 class Selection(BaseModel):
     id: str = Field(pattern=r"^PMC[1-9][0-9]{0,10}$")
+    prefer_local: bool = False
 
 
 @router.get("/periodicals/search")
@@ -90,6 +91,12 @@ def _acquire(source_id, db):
 
 @router.post("/periodicals/acquire")
 def acquire(selection: Selection, db: Session = Depends(get_db)):
+    if selection.prefer_local:
+        article_id = db.scalar(select(Article.id).where(
+            Article.user_id == settings.default_user_id, Article.source_url == plos.source_url(selection.id),
+            Article.source_name == plos.JOURNAL, Article.status == "ready", Article.is_archived.is_(False)))
+        if article_id:
+            return {"status": "local", "article_id": article_id, "task_id": selection.id}
     return _acquire(selection.id, db)
 
 
