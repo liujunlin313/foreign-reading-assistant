@@ -1,0 +1,9 @@
+Artificial intelligence is becoming a practical research tool across many scientific fields. Systems that can analyse large datasets, identify patterns, and generate candidate explanations are helping researchers explore questions that were once difficult to approach. Their value, however, depends on how carefully people design, test, and interpret their outputs.
+
+In biology, machine-learning models can help predict how proteins fold or identify promising molecules for further investigation. In climate science, algorithms can process satellite observations and improve the detection of changes in land use. These applications do not remove the need for domain expertise. Instead, they allow specialists to direct more attention towards interpreting evidence and designing meaningful experiments.
+
+Generative AI introduces a different set of opportunities and risks. Researchers may use language models to organise literature, draft code, or explore alternative hypotheses. Yet a fluent explanation is not necessarily a reliable one. Models can produce inaccurate references, overlook contradictory findings, or express uncertainty with unjustified confidence.
+
+For this reason, reproducibility and transparent reporting remain essential. A research team should record which model was used, what data it received, and how its output was checked. Important claims need to be traced to original evidence, while code and procedures should be shared whenever ethical and legal conditions permit.
+
+The most productive relationship between scientists and AI is collaborative rather than substitutive. Machines can accelerate routine analysis and suggest directions worth investigating. Humans remain responsible for defining research questions, evaluating evidence, recognising limitations, and deciding what conclusions are justified.

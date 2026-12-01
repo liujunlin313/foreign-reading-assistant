@@ -1,0 +1,6 @@
+from .entities import (
+    User, UserPreference, Article, ArticleVersion, Paragraph, Sentence,
+    Vocabulary, VocabularySource, ReviewRecord, ReadingProgress, Annotation,
+    AIAnalysis, KnowledgeNote, AgentTask, AgentStep, StudyRecord,
+)
+from .base import Base
