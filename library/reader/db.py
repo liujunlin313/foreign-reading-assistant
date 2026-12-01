@@ -102,6 +102,18 @@ def find_local(conn, query, limit=12):
         """, (key, key + " %", f"%{key}%", f"%{key}%", f"%{key}%", limit)).fetchall()
 
 
+def bookshelf(conn, query, offset, limit):
+    key = normalize(query)
+    numeric_id = int(key) if key.isascii() and key.isdigit() and len(key) <= 9 else 0
+    rows = conn.execute(f"""
+        SELECT {BOOK_FIELDS} FROM books
+        WHERE (%s = '' OR id = %s OR normalized_title LIKE %s OR normalized_authors LIKE %s)
+        ORDER BY (normalized_title = %s) DESC, downloads DESC, id
+        LIMIT %s OFFSET %s
+        """, (key, numeric_id, f"%{key}%", f"%{key}%", key, limit + 1, offset)).fetchall()
+    return {"books": rows[:limit], "next_offset": offset + limit if len(rows) > limit else None}
+
+
 def contents(conn, book_id, version=None):
     book = get_book(conn, book_id)
     if not book:
