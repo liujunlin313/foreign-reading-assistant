@@ -65,6 +65,18 @@ class Article(Base, TimestampMixin):
         Index("ix_articles_user_category", "user_id", "category"),
     )
 
+class PeriodicalTask(Base):
+    __tablename__ = "periodical_tasks"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    source_id: Mapped[str] = mapped_column(String(20), primary_key=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False)
+    lease_until: Mapped[int] = mapped_column(Integer, nullable=False)
+    attempt_token: Mapped[str | None] = mapped_column(String(36))
+    error: Mapped[str | None] = mapped_column(Text)
+    article_id: Mapped[str | None] = mapped_column(ForeignKey("articles.id", ondelete="SET NULL"))
+
+
 class ArticleVersion(Base):
     __tablename__ = "article_versions"
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
