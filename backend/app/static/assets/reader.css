@@ -13,6 +13,9 @@
 .chapter-bar select {max-width: min(100%,360px); min-width: 0; flex: 1;}
 .chapter-bar[hidden] {display: none;}
 .reader-visible {overflow: hidden;}
+.reader-leading {font-size: 12px; color: #526b59;}
+.reader-content:has(> p[data-block-no])::after {content: ""; display: block; height: max(0px,calc(100% - 5em));}
+.reader-content .markdown-body {line-height: inherit;}
 .reader-content {flex: 1; min-height: 0; overflow-anchor: none; overscroll-behavior: contain;}
 .reader-content p[data-block-no] {font-family: Georgia, "Times New Roman", serif; margin: 0 0 1.1em; overflow-wrap: anywhere;}
 .reader button:focus-visible, .shelf button:focus-visible {outline: 2px solid #365a42; outline-offset: 2px;}

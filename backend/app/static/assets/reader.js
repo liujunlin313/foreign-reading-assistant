@@ -12,6 +12,67 @@
   let shelfRequest = 0;
   let shelfOffset = 0;
   let previousFocus;
+  let saveTimer;
+  const pendingSaves = new Map();
+  const storeKey = target => 'lingua.bookmark.' + target.kind + '.' + target.id;
+
+  function recall(key) {
+    try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
+  }
+
+  function remember(key, value) {
+    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Private sessions may disable storage. */ }
+  }
+
+  function bookmark() {
+    const mark = location();
+    if (mark) remember(storeKey(mark), mark);
+    return mark;
+  }
+
+  function saveToServer() {
+    clearTimeout(saveTimer);
+    const mark = bookmark();
+    if (mark?.kind !== 'article') return;
+    const elapsed = Math.floor((Date.now() - reading.started) / 1000);
+    const payload = {
+      current_paragraph_id: mark.paragraph_id, scroll_offset: area.scrollTop,
+      reading_percent: 100 * area.scrollTop / Math.max(1, area.scrollHeight - area.clientHeight),
+      total_reading_seconds: reading.seconds + elapsed
+    };
+    const url = API + '/reading/' + encodeURIComponent(mark.id) + '/progress';
+    const previous = pendingSaves.get(mark.id) || Promise.resolve();
+    const save = previous.then(() => request(url, {method:'PUT', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload), keepalive:true})).catch(() => {
+      if (reading?.id === mark.id) byId('readerStatus').textContent = '位置已保留在本机，服务器同步失败。';
+    }).finally(() => {
+      if (pendingSaves.get(mark.id) === save) pendingSaves.delete(mark.id);
+    });
+    pendingSaves.set(mark.id, save);
+  }
+
+  function setStyle(change = {}) {
+    const saved = {...(recall('lingua.typography') || {}), ...change};
+    const anchor = visibleParagraph();
+    const delta = anchor && anchor.getBoundingClientRect().top - area.getBoundingClientRect().top;
+    readerFont = Math.max(12, Math.min(30, Number(saved.font) || 16));
+    const leading = [1.5,1.9,2.3].includes(Number(saved.leading)) ? Number(saved.leading) : 1.9;
+    const swatches = Array.from(document.querySelectorAll('.swatch'));
+    readerColor = swatches.some(s => s.dataset.color === saved.color) ? saved.color : '#334454';
+    const sizes = byId('fontSize');
+    if (sizes.options.length !== 19) sizes.replaceChildren(...Array.from({length:19}, (_,i) => new Option((i+12)+' px',i+12)));
+    sizes.value = readerFont;
+    byId('readerLeading').value = leading;
+    area.style.fontSize = readerFont + 'px';
+    area.style.lineHeight = leading;
+    area.style.color = readerColor;
+    for (const swatch of swatches) {
+      swatch.classList.toggle('selected',swatch.dataset.color === readerColor);
+      swatch.setAttribute('aria-pressed',String(swatch.dataset.color === readerColor));
+    }
+    if (anchor) area.scrollTop += anchor.getBoundingClientRect().top - area.getBoundingClientRect().top - delta;
+    remember('lingua.typography', {font:readerFont,leading,color:readerColor});
+  }
 
   function visibleParagraph() {
     const top = area.getBoundingClientRect().top + 1;
@@ -29,6 +90,7 @@
   }
 
   function leave() {
+    saveToServer();
     if (reading) document.dispatchEvent(new CustomEvent('reader:closed', {detail: location()}));
     reading = null;
     currentArticleContent = null;
@@ -61,6 +123,14 @@
       ? el.dataset.paragraphId === target.paragraph_id
       : Number(el.dataset.blockNo) === target?.block_no);
     if (match) area.scrollTop += match.getBoundingClientRect().top - area.getBoundingClientRect().top - 8;
+    bookmark();
+    area.onscroll = () => {
+      bookmark();
+      if (reading?.kind === 'article') {
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(saveToServer, 700);
+      }
+    };
     document.dispatchEvent(new CustomEvent('reader:opened', {detail:location()}));
   }
 
@@ -90,15 +160,30 @@
   async function open(target) {
     const serial = ++requestId;
     try {
+      const saved = recall(storeKey(target));
+      const specified = target.version_id || target.paragraph_id || target.section != null || target.block_no != null;
+      const resume = !specified && saved;
       if (target.kind === 'book') {
+        if (resume) target = {...target,...saved};
         const base = API + '/library/books/' + encodeURIComponent(target.id);
         const version = target.version_id ? '?' + new URLSearchParams({version:target.version_id}) : '';
-        const toc = await request(base + '/contents' + version);
+        let toc;
+        try { toc = await request(base + '/contents' + version); }
+        catch (error) {
+          if (!resume || !version) throw error;
+          toc = await request(base + '/contents');
+          target = {kind:'book',id:target.id};
+        }
         if (serial !== requestId) return;
         await readPage(toc, target.section, target.block_no, serial);
       } else {
         const base = API + '/articles/' + encodeURIComponent(target.id);
-        const data = await request(base + '/content' + (target.version_id ? '?' + new URLSearchParams({version:target.version_id}) : ''));
+        const [data, progress] = await Promise.all([
+          request(base + '/content' + (target.version_id ? '?' + new URLSearchParams({version:target.version_id}) : '')),
+          request(API + '/reading/' + encodeURIComponent(target.id) + '/progress').catch(() => ({}))
+        ]);
+        if (resume && saved.version_id === data.version_id) target = {...target,...saved};
+        else if (!specified && progress.current_paragraph_id) target = {...target,paragraph_id:progress.current_paragraph_id};
         if (serial !== requestId) return;
         if (target.version_id && target.version_id !== data.version_id) throw Error('无法打开该文章版本');
         leave();
@@ -107,7 +192,7 @@
         currentArticleContent = data;
         selected = {id:data.article_id, title:data.title};
         byId('selected').textContent = '当前文章：' + data.title;
-        const state = {kind:'article', id:data.article_id, version_id:data.version_id, title:data.title};
+        const state = {kind:'article', id:data.article_id, version_id:data.version_id, title:data.title, started:Date.now(), seconds:progress.total_reading_seconds || 0};
         display(state, data.paragraphs.map(p => ({index:p.paragraph_index, id:p.id, text:p.content})), target);
       }
       return serial === requestId ? location() : null;
@@ -152,6 +237,7 @@
   }
 
   function close() {
+    if (!modal.classList.contains('open')) return;
     ++requestId;
     leave();
     modal.classList.remove('open');
@@ -198,6 +284,9 @@
   byId('previousPage').onclick = () => turn(-1);
   byId('nextPage').onclick = () => turn(1);
   chapters.onchange = () => navigate(Number(chapters.value), 0);
-  window.LinguaReader = {open, location, close, answer};
+  byId('readerLeading').onchange = event => setStyle({leading:Number(event.target.value)});
+  window.addEventListener('pagehide',saveToServer);
+  window.LinguaReader = {open, location, close, answer, setStyle};
+  setStyle();
   loadShelf();
 })();
