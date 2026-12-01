@@ -14,6 +14,16 @@
 <aside class="sidebar"><div class="brand" title="知阅">知阅</div><div class="sidebar-foot"><div class="logout">知阅 · LinguaFlow</div></div></aside>
 <div class="main"><header class="topbar"><div class="eyebrow">LINGUAFLOW · PERSONAL READING SPACE</div></header>
 <div class="layout"><main class="content"><section class="welcome"><div class="eyebrow">LINGUAFLOW　/　阅读与学习</div><h1 class="page-title">阅读工作台</h1></section>
+<section class="panel finder" aria-labelledby="findHeading">
+  <div class="panel-head"><h2 class="panel-title" id="findHeading">按主题找外刊</h2></div>
+  <form id="findForm" class="shelf-search" role="search" aria-label="外刊主题检索">
+    <input id="findQuery" type="search" required maxlength="200" class="field" placeholder="输入英文主题，例如 coral reefs" aria-label="外刊主题">
+    <button class="primary" type="submit">搜索文章</button>
+  </form>
+  <div id="localStatus" class="find-status" role="status"></div><div id="localHits" class="find-results"></div>
+  <button class="soft" type="button" id="onlineSearch" hidden>查询在线刊源</button>
+  <div id="onlineStatus" class="find-status" role="status"></div><div id="onlineHits" class="find-results"></div>
+</section>
 <section class="panel shelf" aria-labelledby="bookHeading">
   <div class="panel-head"><h2 class="panel-title" id="bookHeading">图书书架</h2><span class="muted">Project Gutenberg</span></div>
   <form id="bookSearch" class="shelf-search" role="search">
@@ -37,7 +47,7 @@
   <label for="bookChapters">章节</label><select id="bookChapters" class="tool-select"></select>
   <button type="button" id="previousPage" class="tool-btn">上一页</button>
   <button type="button" id="nextPage" class="tool-btn">下一页</button>
-</nav><article class="reader-content" id="readerContent"></article><div class="reader-feedback" id="readerStatus" role="status"></div><footer class="reader-foot"><span id="progressLabel">阅读位置将自动保存</span><span>Esc 关闭</span></footer></section></div>
+</nav><div id="readerSource" class="reader-source" hidden></div><article class="reader-content" id="readerContent"></article><div class="reader-feedback" id="readerStatus" role="status"></div><footer class="reader-foot"><span id="progressLabel">阅读位置将自动保存</span><span>Esc 关闭</span></footer></section></div>
 <script>
 const API='/api/v1';let selected=null,currentReader=null,readerFont=16,readerColor='#334454';
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -105,4 +115,5 @@ function setColor(el){LinguaReader.setStyle({color:el.dataset.color})}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeReader()});loadArticles();health();
 </script>
 <script src="/assets/reader.js"></script>
+<script src="/assets/discovery.js"></script>
 </body></html>

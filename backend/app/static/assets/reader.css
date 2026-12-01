@@ -27,3 +27,15 @@
   .reader-head .reader-title {max-height: 3em; overflow: auto;}
   .reader {height: min(94dvh,900px);}
 }
+
+.finder {margin-bottom: 16px;}
+.find-status {font-size: 12px; color: #53695c;}
+.find-status:not(:empty) {margin: 14px 0 6px;}
+.find-hit {display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid var(--line);}
+.find-hit strong {font-size: 14px; overflow-wrap: anywhere;}
+.find-hit p, .find-feedback {font-size: 12px; color: #596c63; overflow-wrap: anywhere; margin: 3px 0;}
+.find-hit a, .reader-source a {color: #315b7e; font-size: 12px;}
+.find-feedback {grid-column: 1 / -1;}
+.find-feedback:empty {display: none;}
+#onlineSearch:not([hidden]) {margin-top: 8px;}
+.reader-source {padding: 4px 22px; font-size: 12px;}

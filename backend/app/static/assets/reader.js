@@ -101,6 +101,7 @@
     if (!modal.classList.contains('open')) previousFocus = document.activeElement;
     byId('readerTitle').textContent = title;
     byId('readerStatus').textContent = '';
+    byId('readerSource').hidden = true;
     byId('progressLabel').textContent = '';
     modal.classList.add('open');
     document.body.classList.add('reader-visible');
@@ -189,6 +190,19 @@
         leave();
         show(data.title);
         chapterBar.hidden = true;
+        const origin = byId('readerSource');
+        const url = data.source_url || target.source_url || (selected?.id === target.id && selected.source_url);
+        const source = data.source_name || target.source_name || (selected?.id === target.id && selected.source_name);
+        if (url || source) {
+          origin.replaceChildren();
+          if (typeof url === 'string' && /^https?:\/\//i.test(url)) {
+            const link = document.createElement('a');
+            link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+            link.textContent = '原文 · ' + (source || new URL(url).hostname);
+            origin.append(link);
+          } else origin.textContent = source || '';
+          origin.hidden = !origin.textContent;
+        }
         currentArticleContent = data;
         selected = {id:data.article_id, title:data.title};
         byId('selected').textContent = '当前文章：' + data.title;
