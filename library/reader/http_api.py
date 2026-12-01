@@ -39,9 +39,11 @@ def serve(port):
                         return
                     if url.path == "/books":
                         term = value("q", "")
-                        if not term.strip() or len(term) > 200:
-                            raise ValueError("q must contain 1–200 characters")
-                        self.reply(200, {"books": [service.public_local(row) for row in db.find_local(conn, term)]})
+                        offset, limit = int(value("offset", 0)), int(value("limit", 30))
+                        service.pagination(0, offset, limit)
+                        if len(term) > 200:
+                            raise ValueError("Query too long")
+                        self.reply(200, db.bookshelf(conn, term.strip(), offset, limit))
                         return
                     match = re.fullmatch(r"/books/([0-9]+)/(contents|read)", url.path)
                     if match:
