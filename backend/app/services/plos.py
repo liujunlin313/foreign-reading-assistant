@@ -1,35 +1,54 @@
 """Read PLOS ONE's open English edition through Europe PMC's REST API."""
 import json
 import re
+import time
 from datetime import datetime, timezone
-from urllib.parse import urlencode
+from http.client import HTTPException
+from threading import Lock
+from urllib.error import URLError
+from urllib.parse import quote, urlencode
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
-import httpx
 from lxml import etree
 
 BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest"
 JOURNAL = "PLOS ONE"
 PMC_ID = re.compile(r"PMC[1-9][0-9]{0,10}")
 XLINK = "http://www.w3.org/1999/xlink"
+_rate_lock = Lock()
+_last_request = 0.0
 
 
 class SourceError(ValueError):
     """Source unavailable, ineligible, or lacking readable text."""
 
 
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
 def _get(path: str, limit: int) -> bytes:
     # All callers construct a path under the fixed repository. Redirects are disabled.
+    global _last_request
+    with _rate_lock:
+        pause = 0.35 - (time.monotonic() - _last_request)
+        if pause > 0:
+            time.sleep(pause)
+        _last_request = time.monotonic()
+    request = Request(BASE + path, headers={"User-Agent": "ForeignReadingAssistant/1.0"})
     try:
-        with httpx.stream("GET", BASE + path, follow_redirects=False, timeout=20,
-                          headers={"User-Agent": "ForeignReadingAssistant/1.0"}) as response:
-            response.raise_for_status()
+        deadline = time.monotonic() + 100
+        with build_opener(NoRedirect).open(request, timeout=45) as response:
             data = bytearray()
-            for chunk in response.iter_bytes(64 * 1024):
+            while chunk := response.read(64 * 1024):
+                if time.monotonic() > deadline:
+                    raise SourceError("刊源响应超时，请重试")
                 if len(data) + len(chunk) > limit:
                     raise SourceError("刊源响应超过大小限制")
                 data.extend(chunk)
             return bytes(data)
-    except httpx.HTTPError as exc:
+    except (HTTPException, URLError, OSError) as exc:
         raise SourceError("Europe PMC 暂时无法提供该资源，请稍后重试") from exc
 
 
@@ -41,9 +60,10 @@ def search(topic: str, limit: int) -> list[dict]:
     words = re.findall(r"[^\W_]+", topic, re.UNICODE)
     if not words:
         return []
-    terms = " AND ".join(f'TITLE_ABS:"{word}"' for word in words)
-    query = f"({terms}) AND ISSN:1932-6203 AND OPEN_ACCESS:Y AND LANG:eng AND IN_EPMC:Y"
-    params = urlencode({"query": query, "pageSize": limit, "format": "json"})
+    phrase = " ".join(words)
+    query = f'TITLE_ABS:"{phrase}" AND ISSN:1932-6203 AND OPEN_ACCESS:Y AND LANG:eng AND IN_EPMC:Y'
+    params = urlencode({"query": query, "format": "json", "pageSize": limit,
+                        "resultType": "lite"}, quote_via=quote)
     try:
         results = json.loads(_get("/search?" + params, 2_000_000))["resultList"]["result"]
         return [
