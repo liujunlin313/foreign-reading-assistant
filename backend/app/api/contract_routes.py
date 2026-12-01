@@ -7,7 +7,10 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from app.api.concordance import router as concordance_router
+
 router = APIRouter()
+router.include_router(concordance_router)
 
 def pending():
     raise HTTPException(status_code=501, detail="接口契约已定义，业务 Service 尚未接入")
@@ -115,10 +118,6 @@ def agent_cancel(task_id: str): pending()
 def search_articles(q: str = Query(..., min_length=1), page: int = 1, page_size: int = 20): pending()
 @router.get("/search/content", tags=["search"])
 def search_content(q: str = Query(..., min_length=1), mode: str = "phrase", limit: int = 20): pending()
-@router.get("/search/term-frequency", tags=["search"])
-def term_frequency(term: str = Query(..., min_length=1)): pending()
-@router.get("/search/contexts", tags=["search"])
-def search_contexts(term: str = Query(..., min_length=1)): pending()
 @router.get("/search/suggestions", tags=["search"])
 def search_suggestions(q: str = ""): pending()
 
