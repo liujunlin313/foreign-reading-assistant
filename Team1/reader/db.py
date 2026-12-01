@@ -1,0 +1,143 @@
+
+"""PostgreSQL persistence for book metadata, versions and pageable text."""
+import hashlib
+import os
+from pathlib import Path
+
+import psycopg
+from psycopg.rows import dict_row
+
+from .gutenberg import SourceError
+from .matching import normalize
+from .text import PARSER_VERSION, sections
+
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT / "data"
+RAW = DATA / "raw"
+SEED = DATA / "seed.jsonl"
+CATALOG = DATA / "gutenbergr.csv"
+LICENSE = "Project Gutenberg: catalog marks this edition public domain in the United States."
+
+
+def connect():
+    url = os.environ.get("READER_DATABASE_URL")
+    if not url and (ROOT / ".env").exists():
+        with (ROOT / ".env").open(encoding="utf-8-sig") as stream:
+            for line in stream:
+                key, sep, value = line.partition("=")
+                if sep and key.strip() == "READER_DATABASE_URL":
+                    url = value.strip().strip('"').strip("'")
+                    break
+    if not url:
+        raise ValueError("Set READER_DATABASE_URL in .env or in the environment")
+    return psycopg.connect(url, row_factory=dict_row, connect_timeout=5, autocommit=True)
+
+
+def initialize(conn):
+    with conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(889621, 0)")
+        conn.execute((ROOT / "database" / "schema.sql").read_text(encoding="utf-8"))
+
+
+def import_book(conn, book, original, checksum):
+    version_id = hashlib.sha256(f"{PARSER_VERSION}:{checksum}".encode()).hexdigest()
+    with conn.transaction():
+        conn.execute("SELECT pg_advisory_xact_lock(889621, %s)", (book.id,))
+        existing = conn.execute(
+            "SELECT 1 FROM book_versions WHERE book_id=%s AND version_id=%s", (book.id, version_id)
+        ).fetchone()
+        conn.execute("""
+            INSERT INTO books (id, title, normalized_title, authors, normalized_authors,
+                downloads, source_url, download_url, license_note, raw_path, current_version)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+            ON CONFLICT (id) DO UPDATE SET title=excluded.title, normalized_title=excluded.normalized_title,
+                authors=excluded.authors, normalized_authors=excluded.normalized_authors,
+                downloads=excluded.downloads, current_version=excluded.current_version,
+                raw_path=excluded.raw_path,
+                imported_at=CASE WHEN books.current_version<>excluded.current_version
+                    THEN now() ELSE books.imported_at END
+            """, (book.id, book.title, normalize(book.title), list(book.authors),
+                  normalize(" ".join(book.authors)), book.downloads, book.source_url, book.download_url,
+                  LICENSE, original.resolve().relative_to(ROOT).as_posix(), version_id))
+        if existing:
+            return False
+        conn.execute("INSERT INTO book_versions (book_id, version_id, raw_sha256) VALUES (%s,%s,%s)",
+                     (book.id, version_id, checksum))
+        section_count = 0
+        for section_no, (title, bodies) in enumerate(sections(original)):
+            # The section row is invisible until its count and the entire version commit.
+            conn.execute("INSERT INTO sections VALUES (%s,%s,%s,%s,1)",
+                         (book.id, version_id, section_no, title))
+            count = 0
+            with conn.cursor().copy("COPY blocks (book_id,version_id,section_no,block_no,body) FROM STDIN") as copy:
+                for block_no, body in enumerate(bodies):
+                    copy.write_row((book.id, version_id, section_no, block_no, body))
+                    count += 1
+            conn.execute("UPDATE sections SET block_count=%s WHERE book_id=%s AND version_id=%s AND section_no=%s",
+                         (count, book.id, version_id, section_no))
+            section_count += 1
+        if not section_count:
+            raise SourceError(f"Book {book.id} has no readable body")
+    return True
+
+
+BOOK_FIELDS = "id,title,authors,language,source_url,download_url,license_note,current_version"
+
+
+def get_book(conn, book_id):
+    return conn.execute(f"SELECT {BOOK_FIELDS} FROM books WHERE id=%s", (book_id,)).fetchone()
+
+
+def find_local(conn, query, limit=12):
+    key = normalize(query)
+    if not key:
+        return []
+    return conn.execute(f"""
+        SELECT {BOOK_FIELDS},
+               CASE WHEN normalized_title=%s THEN 0 WHEN normalized_title LIKE %s THEN 1
+                    WHEN normalized_title LIKE %s THEN 2 ELSE 3 END AS rank
+        FROM books WHERE normalized_title LIKE %s OR normalized_authors LIKE %s
+        ORDER BY rank, downloads DESC, id LIMIT %s
+        """, (key, key + " %", f"%{key}%", f"%{key}%", f"%{key}%", limit)).fetchall()
+
+
+def contents(conn, book_id, version=None):
+    book = get_book(conn, book_id)
+    if not book:
+        return None
+    version = version or book["current_version"]
+    if not conn.execute("SELECT 1 FROM book_versions WHERE book_id=%s AND version_id=%s",
+                        (book_id, version)).fetchone():
+        return None
+    rows = conn.execute("""
+        SELECT section_no,title,block_count FROM sections WHERE book_id=%s AND version_id=%s ORDER BY section_no
+        """, (book_id, version)).fetchall()
+    return {"book": book, "version_id": version, "sections": rows}
+
+
+def read_page(conn, book_id, section, offset, limit, version=None):
+    book = get_book(conn, book_id)
+    if not book:
+        return None
+    version = version or book["current_version"]
+    info = conn.execute("""
+        SELECT block_count FROM sections WHERE book_id=%s AND version_id=%s AND section_no=%s
+        """, (book_id, version, section)).fetchone()
+    if not info:
+        return None
+    rows = conn.execute("""
+        SELECT block_no,body FROM blocks WHERE book_id=%s AND version_id=%s AND section_no=%s
+        AND block_no >= %s ORDER BY block_no LIMIT %s
+        """, (book_id, version, section, offset, limit)).fetchall()
+    end = offset + len(rows)
+    return {"book_id": book_id, "version_id": version, "section_no": section, "blocks": rows,
+            "next_offset": end if end < info["block_count"] else None}
+
+
+def stats(conn):
+    query = """SELECT (SELECT count(*) FROM books) AS books,
+                      (SELECT count(*) FROM book_versions) AS versions,
+                      (SELECT count(*) FROM sections) AS sections,
+                      (SELECT count(*) FROM blocks) AS blocks"""
+    return conn.execute(query).fetchone()

@@ -1,0 +1,88 @@
+
+"""Local JSON API that calls the same reading service as the CLI."""
+from contextlib import closing
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+import re
+from urllib.parse import parse_qs, urlsplit
+
+import psycopg
+
+from . import db, service
+from .gutenberg import Gutenberg, SourceError
+
+
+def serve(port):
+    source = Gutenberg(db.CATALOG)
+
+    class Handler(BaseHTTPRequestHandler):
+        timeout = 15
+        def reply(self, code, value):
+            body = json.dumps(value, ensure_ascii=False).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            try:
+                url = urlsplit(self.path)
+                query = parse_qs(url.query, max_num_fields=8)
+
+                def value(name, default=None):
+                    return query.get(name, [default])[0]
+
+                with closing(db.connect()) as conn:
+                    if url.path == "/health":
+                        self.reply(200, {"status": "ok", **db.stats(conn)})
+                        return
+                    if url.path == "/books":
+                        term = value("q", "")
+                        if not term.strip() or len(term) > 200:
+                            raise ValueError("q must contain 1–200 characters")
+                        self.reply(200, {"books": [service.public_local(row) for row in db.find_local(conn, term)]})
+                        return
+                    match = re.fullmatch(r"/books/([0-9]+)/(contents|read)", url.path)
+                    if match:
+                        book = service.positive_id(match[1])
+                        if match[2] == "contents":
+                            result = db.contents(conn, book, value("version"))
+                        else:
+                            section, offset, limit = int(value("section", 0)), int(value("offset", 0)), int(value("limit", 30))
+                            service.pagination(section, offset, limit)
+                            result = db.read_page(conn, book, section, offset, limit, value("version"))
+                        self.reply(200 if result else 404, result or {"error": "Book, version or section not found"})
+                        return
+                self.reply(404, {"error": "Not found"})
+            except ValueError as error:
+                self.reply(400, {"error": str(error)})
+            except psycopg.Error:
+                self.reply(503, {"error": "Database unavailable"})
+
+        def do_POST(self):
+            if urlsplit(self.path).path != "/books/acquire":
+                self.reply(404, {"error": "Not found"})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 1 <= length <= 4096:
+                    raise ValueError("JSON request must be 1–4096 bytes")
+                data = json.loads(self.rfile.read(length))
+                if not isinstance(data, dict) or not isinstance(data.get("query"), str):
+                    raise ValueError("Provide a string query")
+                with closing(db.connect()) as conn:
+                    result = service.find_book(conn, source, data["query"])
+                self.reply(404 if result["status"] == "not_found" else 200, result)
+            except ValueError as error:
+                self.reply(400, {"error": str(error)})
+            except SourceError as error:
+                self.reply(502, {"error": str(error)})
+            except OSError:
+                self.reply(503, {"error": "Local file access failed"})
+            except psycopg.Error:
+                self.reply(503, {"error": "Database unavailable"})
+
+    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
+        print(f"Reader API listening on http://127.0.0.1:{port}", flush=True)
+        server.serve_forever()
