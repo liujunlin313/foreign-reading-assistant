@@ -1,5 +1,12 @@
 """Idempotently import bundled demo TXT articles into the configured SQLite database."""
 from pathlib import Path
+import sys
+
+BACKEND = Path(__file__).resolve().parents[1]
+if not __package__:
+    # A direct script invocation starts with scripts/ on the Python import path.
+    sys.path.insert(0, str(BACKEND))
+
 from sqlalchemy import select, text
 from app.core.database import SessionLocal, init_db
 from app.core.config import settings
@@ -8,8 +15,7 @@ from app.services.article_import import import_article
 
 def main():
     init_db()
-    root = Path(__file__).resolve().parents[2]
-    demo = root / "demo"
+    demo = BACKEND.parent / "demo"
     db = SessionLocal()
     try:
         user = db.get(User, settings.default_user_id)
