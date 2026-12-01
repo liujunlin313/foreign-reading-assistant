@@ -8,9 +8,11 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from app.api.concordance import router as concordance_router
+from app.api.wordbook import router as wordbook_router
 
 router = APIRouter()
 router.include_router(concordance_router)
+router.include_router(wordbook_router)
 
 def pending():
     raise HTTPException(status_code=501, detail="接口契约已定义，业务 Service 尚未接入")
@@ -94,12 +96,6 @@ def delete_annotation(annotation_id: str): pending()
 
 @router.get("/vocabulary/{vocabulary_id}", tags=["vocabulary"])
 def vocabulary_detail(vocabulary_id: str): pending()
-@router.patch("/vocabulary/{vocabulary_id}", tags=["vocabulary"])
-def patch_vocabulary(vocabulary_id: str, payload: dict[str, Any]): pending()
-@router.delete("/vocabulary/{vocabulary_id}", tags=["vocabulary"])
-def delete_vocabulary(vocabulary_id: str): pending()
-@router.get("/vocabulary/{vocabulary_id}/sources", tags=["vocabulary"])
-def vocabulary_sources(vocabulary_id: str): pending()
 @router.post("/vocabulary/{vocabulary_id}/review", tags=["vocabulary"])
 def vocabulary_review(vocabulary_id: str, payload: ReviewRequest): pending()
 
