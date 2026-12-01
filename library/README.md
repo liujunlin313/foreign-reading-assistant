@@ -3,14 +3,13 @@
 
 输入英文书名或 Project Gutenberg 编号。后端先查 PostgreSQL 的书目。有明确候选且尚未收录时，从 Gutenberg 官方镜像下载 TXT，保存原件并自动入库。重名或模糊匹配会列候选，可按编号选择。当前支持公开英文 TXT。
 
-## 在这台电脑上运行
+## 查书与分页阅读
 
-在本项目目录打开 PowerShell。项目的 PostgreSQL 实例监听本机的 55432 端口，数据库和角色的连接配置在 .env。电脑重启后可用 start-db.ps1 启动数据库。stop-db.ps1 可停掉这个实例。
+在 `library` 目录打开 PowerShell。首次安装请先完成下文的数据库配置。CLI 和 HTTP 服务使用相同的 `READER_DATABASE_URL`。
 
-初始数据含 500 本种子书和一本通过缺书查询导入的《战争与和平》。用 stats 查看当前书库数量，后续获取新书会增加记录。
+原开发机的书库快照含 500 本种子书和一本通过缺书查询导入的《战争与和平》。本机可用 `stats` 查看实际数量。下面的查询以已收录的书目为例。
 
 ~~~powershell
-.\start-db.ps1
 .\reader.ps1 stats
 .\reader.ps1 find "Pride and Prejudice"
 .\reader.ps1 contents 1342
@@ -44,7 +43,7 @@
 
 ## 安装到另一台机器
 
-安装 Python 3.12+ 和 PostgreSQL，创建独立的数据库与角色，复制 .env.example 为 .env 并填写连接地址。随后运行下列命令。
+安装 Python 3.12+ 和 PostgreSQL，创建独立的空数据库与角色，让应用角色作为数据库所有者。在 `library` 目录复制 `.env.example` 为 `.env` 并填写自己的连接地址。以下命令以 Python 3.12 为例。
 
 ~~~powershell
 py -3.12 -m venv .venv
@@ -53,4 +52,6 @@ py -3.12 -m venv .venv
 .\reader.ps1 seed --limit 500
 ~~~
 
-已有书库迁移时，备份 PostgreSQL 并一同复制 data/raw、data/seed.jsonl 和目录快照。项目的 data/postgres 是这台机器的数据库实例目录，重启命令使用的是这个目录。
+已有迁移包时，可跳过重新采集。以数据库所有者运行 PostgreSQL 18 的 `pg_restore --no-owner --no-privileges --single-transaction`，将 `reader.dump` 恢复到新的空数据库；把 `source-files.zip` 解压到 `library` 目录，使原件位于 `library/data/raw`。运行 `.\reader.ps1 stats` 并抽读一个段落核对结果。
+
+`start-db.ps1` 和 `stop-db.ps1` 用于管理位于 `library/data/postgres` 的专用实例，端口为 55432。使用自行安装的 PostgreSQL 服务或恢复逻辑备份时，由该服务管理启动和停止。

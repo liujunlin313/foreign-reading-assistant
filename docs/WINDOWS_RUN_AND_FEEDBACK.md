@@ -1,5 +1,7 @@
 # 知阅 LinguaFlow｜Windows 真实运行、第一轮联调与反馈记录指南
 
+> 这份 V1.2 联调指南保留了交付时的目录及测试要求。当前仓库的安装、示例数据导入与启动命令见[学习后端运行说明](../backend/README.md)。
+
 版本：V1.2 Windows Codex 联调准备包  
 适用系统：Windows 10/11 + PowerShell 5.1 或 PowerShell 7  
 目标：让 Codex 在本机完成数据库迁移、后端基础业务运行、DeepSeek 真实 API 检查和 Agent 第一轮端到端联调。

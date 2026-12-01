@@ -1,5 +1,7 @@
 # 知阅 LinguaFlow｜Windows 真实运行与 Codex 联调包
 
+> 本文记录早期交付包的操作说明。当前仓库的目录与运行入口见[仓库使用说明](../README.md)。
+
 本包以历史工程 **DeepSeek Agent V1.1** 为代码基线，补充 Windows PowerShell 运行脚本、环境检查、基础 API 冒烟测试，以及交给 Codex 的工程实施任务书。
 
 > 重要：本包不是“已在用户 Windows 电脑和用户 DeepSeek 账户上完成联调”的证明。当前交付环境无法访问你的 Windows 本机或读取你的 API Key。Codex 必须按本指南在你的电脑上实际执行，并填写测试记录。

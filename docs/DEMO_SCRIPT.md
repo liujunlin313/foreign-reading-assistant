@@ -3,10 +3,10 @@
 ## 演示前检查（不计入讲解时间）
 
 1. 在 `backend/.env` 配置真实 DeepSeek API Key。
-2. 使用项目 `.venv` 启动后端。
+2. 从仓库根目录运行 `.\backend\scripts\windows_run.ps1` 启动后端。
 3. 打开 `http://127.0.0.1:8000/`。
 4. 确认页面状态显示“后端正常 · DeepSeek 已配置”。
-5. 准备 `demo/why_sleep_matters.txt`。
+5. 准备示例文章 [Why Sleep Matters for Learning](../demo/Why%20Sleep%20Matters%20for%20Learning.txt)。
 
 ## 0:00–1:00 项目介绍
 
