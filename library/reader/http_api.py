@@ -43,7 +43,10 @@ def serve(port):
                         service.pagination(0, offset, limit)
                         if len(term) > 200:
                             raise ValueError("Query too long")
-                        self.reply(200, db.bookshelf(conn, term.strip(), offset, limit))
+                        minimum, maximum = int(value("difficulty_min", 0)), int(value("difficulty_max", 5))
+                        if not 0 <= minimum <= maximum <= 5:
+                            raise ValueError("Invalid difficulty range")
+                        self.reply(200, db.bookshelf(conn, term.strip(), offset, limit, minimum, maximum))
                         return
                     match = re.fullmatch(r"/books/([0-9]+)/(contents|read|contexts)", url.path)
                     if match:

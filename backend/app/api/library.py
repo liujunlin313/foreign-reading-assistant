@@ -22,8 +22,10 @@ async def library_get(path, **params):
 
 @router.get("/books")
 async def books(q: str = Query("", max_length=200), offset: int = Query(0, ge=0),
-                limit: int = Query(30, ge=1, le=200)):
-    return await library_get("/books", q=q, offset=offset, limit=limit)
+                limit: int = Query(30, ge=1, le=200), difficulty_min: int = Query(0, ge=0, le=5),
+                difficulty_max: int = Query(5, ge=1, le=5)):
+    return await library_get("/books", q=q, offset=offset, limit=limit,
+                             difficulty_min=difficulty_min, difficulty_max=difficulty_max)
 
 
 @router.get("/books/{book_id}/contents")

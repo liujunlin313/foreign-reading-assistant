@@ -62,3 +62,20 @@ def init_db():
             """)
             # Rebuild safely on startup so article_id/version metadata stay in sync.
             conn.exec_driver_sql("INSERT INTO paragraph_fts(paragraph_fts) VALUES('rebuild')")
+
+    # Backfill imported data from earlier versions without reclassifying unchanged rows.
+    from sqlalchemy import select, update
+    from app.models.entities import Article, ArticleVersion
+    from reading_metrics import reading_difficulty
+    with SessionLocal.begin() as session:
+        pending = session.execute(select(Article.id, Article.current_version_id, Article.difficulty_detail)
+                                  .where(Article.current_version_id.is_not(None))).all()
+        for article_id, version_id, detail in pending:
+            if (detail or {}).get("method") == "sentence_length_v2":
+                continue
+            body = session.scalar(select(ArticleVersion.plain_text).where(ArticleVersion.id == version_id))
+            if body is not None:
+                level, details = reading_difficulty(body)
+                session.execute(update(Article).where(Article.id == article_id,
+                                                      Article.current_version_id == version_id)
+                                .values(difficulty_level=level, difficulty_detail=details))

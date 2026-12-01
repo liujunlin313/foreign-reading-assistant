@@ -38,7 +38,8 @@ def get_me(db: Session = Depends(get_db)):
 
 @router.get("/articles", response_model=list[ArticleRead])
 def list_articles(q: str | None = None, title: str | None = None, category: str | None = None,
-                  db: Session = Depends(get_db)):
+                  db: Session = Depends(get_db), difficulty_min: int | None = None,
+                  difficulty_max: int | None = None):
     ensure_user(db)
     stmt = select(Article).where(Article.user_id == settings.default_user_id, Article.status == "ready",
                                  Article.is_archived.is_(False))
@@ -47,6 +48,8 @@ def list_articles(q: str | None = None, title: str | None = None, category: str 
         stmt = stmt.where(Article.title.ilike(f"%{term}%"))
     if category and category.strip():
         stmt = stmt.where(Article.category == category.strip())
+    if difficulty_min is not None: stmt = stmt.where(Article.difficulty_level >= difficulty_min)
+    if difficulty_max is not None: stmt = stmt.where(Article.difficulty_level <= difficulty_max)
     return db.scalars(stmt.order_by(Article.created_at.desc())).all()
 
 @router.post("/articles", response_model=ArticleRead, status_code=201)

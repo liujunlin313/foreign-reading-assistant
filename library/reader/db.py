@@ -7,6 +7,8 @@ from pathlib import Path
 
 import psycopg
 from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
+from reading_metrics import reading_difficulty
 
 from .gutenberg import SourceError
 from .matching import normalize
@@ -35,10 +37,35 @@ def connect():
     return psycopg.connect(url, row_factory=dict_row, connect_timeout=5, autocommit=True)
 
 
+def rate_book(conn, book_id, version):
+    # Sample within three chapters spread across the book, including single-chapter works.
+    sections = conn.execute("""SELECT section_no, block_count FROM sections WHERE book_id=%s AND version_id=%s
+                               ORDER BY section_no""", (book_id, version)).fetchall()
+    if not sections:
+        return
+    samples = {}
+    for fraction in (0.2, 0.5, 0.8):
+        section = sections[int((len(sections) - 1) * fraction)]
+        start = max(0, int(section["block_count"] * fraction) - 3)
+        rows = conn.execute("""SELECT block_no, body FROM blocks WHERE book_id=%s AND version_id=%s
+                               AND section_no=%s AND block_no >= %s ORDER BY block_no LIMIT 7""",
+                            (book_id, version, section["section_no"], start)).fetchall()
+        for row in rows:
+            samples[(section["section_no"], row["block_no"])] = row["body"]
+    level, detail = reading_difficulty("\n".join(samples.values()))
+    detail["sample_blocks"] = len(samples)
+    conn.execute("""INSERT INTO book_difficulty VALUES (%s,%s,%s,%s)
+                    ON CONFLICT (book_id,version_id) DO NOTHING""", (book_id, version, level, Jsonb(detail)))
+
+
 def initialize(conn):
     with conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(889621, 0)")
         conn.execute((ROOT / "database" / "schema.sql").read_text(encoding="utf-8"))
+        missing = conn.execute("""SELECT b.id, b.current_version FROM books b LEFT JOIN book_difficulty d
+                                  ON d.book_id=b.id AND d.version_id=b.current_version WHERE d.book_id IS NULL""").fetchall()
+        for row in missing:
+            rate_book(conn, row["id"], row["current_version"])
 
 
 def import_book(conn, book, original, checksum):
@@ -60,7 +87,7 @@ def import_book(conn, book, original, checksum):
                     THEN now() ELSE books.imported_at END
             """, (book.id, book.title, normalize(book.title), list(book.authors),
                   normalize(" ".join(book.authors)), book.downloads, book.source_url, book.download_url,
-                  LICENSE, original.resolve().relative_to(ROOT).as_posix(), version_id))
+                  LICENSE, original.absolute().relative_to(ROOT).as_posix(), version_id))
         if existing:
             return False
         conn.execute("INSERT INTO book_versions (book_id, version_id, raw_sha256) VALUES (%s,%s,%s)",
@@ -80,6 +107,7 @@ def import_book(conn, book, original, checksum):
             section_count += 1
         if not section_count:
             raise SourceError(f"Book {book.id} has no readable body")
+        rate_book(conn, book.id, version_id)
     return True
 
 
@@ -103,15 +131,16 @@ def find_local(conn, query, limit=12):
         """, (key, key + " %", f"%{key}%", f"%{key}%", f"%{key}%", limit)).fetchall()
 
 
-def bookshelf(conn, query, offset, limit):
+def bookshelf(conn, query, offset, limit, minimum=0, maximum=5):
     key = normalize(query)
     numeric_id = int(key) if key.isascii() and key.isdigit() and len(key) <= 9 else 0
     rows = conn.execute(f"""
-        SELECT {BOOK_FIELDS} FROM books
-        WHERE (%s = '' OR id = %s OR normalized_title LIKE %s OR normalized_authors LIKE %s)
+        SELECT {BOOK_FIELDS}, d.difficulty_level, d.difficulty_detail FROM books
+        LEFT JOIN book_difficulty d ON d.book_id=books.id AND d.version_id=books.current_version
+        WHERE coalesce(d.difficulty_level,0) BETWEEN %s AND %s AND (%s = '' OR id = %s OR normalized_title LIKE %s OR normalized_authors LIKE %s)
         ORDER BY (normalized_title = %s) DESC, downloads DESC, id
         LIMIT %s OFFSET %s
-        """, (key, numeric_id, f"%{key}%", f"%{key}%", key, limit + 1, offset)).fetchall()
+        """, (minimum, maximum, key, numeric_id, f"%{key}%", f"%{key}%", key, limit + 1, offset)).fetchall()
     return {"books": rows[:limit], "next_offset": offset + limit if len(rows) > limit else None}
 
 

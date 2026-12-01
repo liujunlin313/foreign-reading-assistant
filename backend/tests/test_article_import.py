@@ -133,3 +133,12 @@ async def test_contexts_pin_the_second_occurrence_and_the_original_version(db, a
     match = hit["matches"][0]
     assert match["start"] == 13 and match["end"] == 17
     assert article_content(article.id, db, old)["paragraphs"][0]["id"] == match["paragraph_id"]
+
+
+def test_article_difficulty_changes_with_sentence_complexity(db, article_user):
+    from app.api.routes import list_articles
+    easy, _ = import_article(db, article_user.id, {"title":"Cats", "content":"Cats run. Dogs sit."})
+    hard, _ = import_article(db, article_user.id, {"title":"Research", "content":
+        "Interdisciplinary investigations characterize methodological limitations throughout experimental observations."})
+    assert easy.difficulty_level == 1 < hard.difficulty_level
+    assert [a.id for a in list_articles(db=db, difficulty_min=hard.difficulty_level)] == [hard.id]

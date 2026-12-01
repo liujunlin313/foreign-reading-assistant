@@ -21,6 +21,8 @@ class ArticleRead(BaseModel):
     source_type: str
     category: str | None = None
     status: str
+    source_name: str | None = None
+    difficulty_detail: dict = Field(default_factory=dict)
     difficulty_level: int | None = None
     is_archived: bool
 

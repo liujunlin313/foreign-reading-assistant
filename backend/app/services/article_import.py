@@ -1,3 +1,4 @@
+from reading_metrics import reading_difficulty
 import hashlib
 import re
 from sqlalchemy import select
@@ -57,6 +58,7 @@ def import_article(db: Session, user_id: str, payload: dict, *, commit: bool = T
             db.add(Sentence(paragraph_id=para.id, sentence_index=si, content=text, char_start=a, char_end=b, token_count=len(text.split())))
             count += 1
     version.sentence_count = count; article.current_version_id = version.id; article.content_hash = digest; article.status = "ready"
+    article.difficulty_level, article.difficulty_detail = reading_difficulty(content)
     db.flush()
     if commit:
         db.commit()

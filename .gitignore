@@ -9,3 +9,5 @@ data/*.db-wal
 
 backend/data/*
 !backend/data/.gitkeep
+*.egg-info/
+packages/*/build/
