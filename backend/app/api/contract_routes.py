@@ -67,11 +67,6 @@ def archive_article(article_id: str): pending()
 @router.get("/articles/{article_id}/versions", tags=["articles"])
 def article_versions(article_id: str): pending()
 
-@router.get("/crawler/tasks/{task_id}", tags=["crawler"])
-def crawler_task(task_id: str): pending()
-@router.post("/crawler/tasks/{task_id}/retry", tags=["crawler"])
-def retry_crawler_task(task_id: str): pending()
-
 @router.get("/reading/{article_id}", tags=["reading"])
 def reading_article(article_id: str): pending()
 @router.get("/reading/{article_id}/paragraphs", tags=["reading"])

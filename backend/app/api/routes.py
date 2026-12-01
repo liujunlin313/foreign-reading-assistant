@@ -195,9 +195,11 @@ def put_progress(article_id: str, payload: ReadingProgressPayload, db: Session =
     return {"saved": True, "article_id": article_id, "reading_percent": row.reading_percent}
 
 @router.post("/crawler/fetch", response_model=CrawlAccepted, status_code=202)
-def crawler_fetch(payload: CrawlRequest):
-    # Intentionally fail closed until hardened fetcher is wired in.
-    raise HTTPException(501, "网页采集器尚未接入；接入前必须实现 SSRF/DNS/重定向/限速防护")
+def crawler_fetch(payload: CrawlRequest, db: Session = Depends(get_db)):
+    from app.api.periodicals import acquire_url
+    if not payload.save_to_library:
+        raise HTTPException(422, "在线获取当前仅支持保存到文章库")
+    return acquire_url(str(payload.url), db)
 
 @router.get("/vocabulary", response_model=list[VocabularyRead])
 def list_vocabulary(db: Session = Depends(get_db)):
