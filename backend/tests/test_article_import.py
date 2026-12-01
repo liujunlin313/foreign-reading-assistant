@@ -118,3 +118,18 @@ def test_search_distinguishes_an_empty_result_from_a_title_match(db, article_use
     assert search_articles("missing", db=db)["total"] == 0
     assert search_articles("trees", db=db)["articles"][0]["id"] == article.id
     assert search_articles("shade", db=db)["articles"][0]["paragraphs"] == ["Shade cools the street."]
+
+
+@pytest.mark.asyncio
+async def test_contexts_pin_the_second_occurrence_and_the_original_version(db, article_user):
+    from app.api.concordance import concordance
+    from app.api.routes import article_content
+    payload = {"title":"Rivers", "source_url":"https://example.test/rivers", "content":"Bank banking bank. A river bank."}
+    article, _ = import_article(db, article_user.id, payload)
+    old = article.current_version_id
+    import_article(db, article_user.id, {**payload, "content":"The text changed."})
+    hit = await concordance("article", article.id, "bank", old, 1, 1, db)
+    assert hit["frequency"] == 3 and hit["next_offset"] == 2
+    match = hit["matches"][0]
+    assert match["start"] == 13 and match["end"] == 17
+    assert article_content(article.id, db, old)["paragraphs"][0]["id"] == match["paragraph_id"]
