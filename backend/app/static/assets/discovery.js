@@ -47,7 +47,7 @@
       const hits = data.items || [];
       get('onlineStatus').textContent = hits.length ? '在线刊源 · ' + hits.length + ' 个结果' : '在线刊源也没有找到该主题，请尝试其他英文关键词。';
       for (const item of hits) {
-        const card = row(item.title, [item.source,item.published_at?.slice(0,10)].filter(Boolean).join(' · '));
+        const card = row(item.title, [item.source,item.author,item.published_at?.slice(0,10)].filter(Boolean).join(' · '));
         const link = sourceLink(item.url);
         if (link) card.firstElementChild.append(link);
         const btn = action('获取并阅读', () => acquire(item,btn,status,serial));
@@ -76,7 +76,7 @@
       if (!saved.article_id) throw Error(saved.message || '刊源未返回可读正文');
       if (serial !== revision) return;
       const target = {kind:'article',id:saved.article_id,source_url:item.url,source_name:item.source};
-      status.textContent = '已存入本机文章库';
+      status.textContent = saved.status === 'duplicate' ? '本机已有此版本' : saved.status === 'updated' ? '已保存更新版本' : '已存入本机文章库';
       btn.textContent = '打开文章';
       btn.onclick = () => LinguaReader.open(target);
       loadArticles();

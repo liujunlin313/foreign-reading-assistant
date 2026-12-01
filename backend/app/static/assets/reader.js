@@ -263,6 +263,8 @@
     const serial = ++shelfRequest;
     const q = byId('bookQuery').value.trim();
     const params = new URLSearchParams({q,offset,limit:SHELF_SIZE});
+    const level = byId('bookDifficulty').value;
+    if (level) { params.set('difficulty_min',level); params.set('difficulty_max',level); }
     const status = byId('bookStatus');
     const list = byId('books');
     byId('previousBooks').disabled = byId('nextBooks').disabled = true;
@@ -278,7 +280,7 @@
         const title = document.createElement('strong');
         title.textContent = book.title;
         const authors = document.createElement('span');
-        authors.textContent = (book.authors || []).join(' · ');
+        authors.textContent = [(book.authors || []).join(' · '), book.difficulty_level ? '难度 ' + book.difficulty_level + '/5' : '难度待评估'].filter(Boolean).join(' · ');
         button.append(title, authors);
         button.onclick = () => open({kind:'book',id:book.id});
         list.append(button);
@@ -292,6 +294,8 @@
     }
   }
 
+  byId('articleDifficulty').onchange = () => loadArticles();
+  byId('bookDifficulty').onchange = () => loadShelf();
   byId('bookSearch').onsubmit = event => { event.preventDefault(); loadShelf(); };
   byId('previousBooks').onclick = () => loadShelf(Math.max(0,shelfOffset - SHELF_SIZE));
   byId('nextBooks').onclick = () => loadShelf(shelfOffset + SHELF_SIZE);

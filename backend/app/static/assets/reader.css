@@ -39,3 +39,6 @@
 .find-feedback:empty {display: none;}
 #onlineSearch:not([hidden]) {margin-top: 8px;}
 .reader-source {padding: 4px 22px; font-size: 12px;}
+
+.difficulty-filter {display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #53695c;}
+#topicFilter + .difficulty-filter {margin-top: 10px;}
