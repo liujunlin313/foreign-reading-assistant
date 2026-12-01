@@ -55,3 +55,12 @@ CREATE TABLE IF NOT EXISTS blocks (
 );
 
 CREATE INDEX IF NOT EXISTS books_title_idx ON books (normalized_title);
+
+CREATE TABLE IF NOT EXISTS book_difficulty (
+    book_id integer NOT NULL,
+    version_id text NOT NULL,
+    difficulty_level smallint CHECK (difficulty_level BETWEEN 1 AND 5),
+    difficulty_detail jsonb NOT NULL,
+    PRIMARY KEY (book_id, version_id),
+    FOREIGN KEY (book_id, version_id) REFERENCES book_versions(book_id, version_id) ON DELETE CASCADE
+);
