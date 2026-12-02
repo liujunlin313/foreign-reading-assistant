@@ -33,3 +33,21 @@ def test_book_passage_without_article_and_local_dictionary(db):
     assert (origin["kind"], origin["section"], origin["block_no"]) == ("book", 2, 11)
     assert db.get(Vocabulary, item["id"]).base_definition == "银行；河岸"
 
+
+def test_lemma_card_keeps_each_surface_and_gloss_language(db):
+    text = "🍚食べました。もう一度食べる。"
+    user = ensure_user(db)
+    article,_ = import_article(db,user.id,{"title":"ご飯","language":"ja","content":text})
+    para = db.query(Paragraph).filter_by(version_id=article.current_version_id).one()
+    ids=[]
+    for surface in ("食べました","食べる"):
+        start=text.index(surface)
+        ids.append(save_passage(Passage(kind="article",id=article.id,version_id=para.version_id,
+            title=article.title,paragraph_id=para.id,block_no=0,start=start,end=start+len(surface),
+            text=text,term=surface,lemma="食べる",definition="eat",definition_language="en"),db)["id"])
+    assert ids[0]==ids[1]
+    db.expire_all()
+    row=db.get(Vocabulary,ids[0])
+    assert (row.lemma,row.language,row.definition_language)==("食べる","ja","en")
+    assert {(p["surface"],text[p["start"]:p["end"]]) for p in sources(row.id,db)} == {
+        ("食べました","食べました"),("食べる","食べる")}

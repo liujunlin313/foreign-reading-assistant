@@ -141,10 +141,23 @@ class Vocabulary(Base, TimestampMixin):
     repetition_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     last_review_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     next_review_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    lexical_info: Mapped["VocabularyLexeme | None"] = relationship(lazy="joined", cascade="all, delete-orphan", uselist=False)
+
+    @property
+    def lemma(self):
+        return self.lexical_info.lemma if self.lexical_info else self.display_normalized_term
+
+    @property
+    def definition_language(self):
+        return self.lexical_info.definition_language if self.lexical_info else None
+
     @property
     def language(self):
+        if self.lexical_info:
+            return self.lexical_info.term_language
         prefix, separator, _ = self.normalized_term.partition(":")
-        return prefix if separator and 2 <= len(prefix) <= 3 and prefix.isalpha() else "en"
+        base = prefix.split("-",1)[0]
+        return prefix if separator and 2 <= len(base) <= 3 and base.isalpha() else "en"
 
     @property
     def display_normalized_term(self):
@@ -308,3 +321,16 @@ class VocabularyPassage(Base):
     added_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     __table_args__ = (UniqueConstraint("vocabulary_id", "kind", "material_id", "version_id",
                                        "section", "block_no", "start", "end"),)
+
+class VocabularyLexeme(Base):
+    __tablename__ = "vocabulary_lexemes"
+    vocabulary_id: Mapped[str] = mapped_column(ForeignKey("vocabularies.id", ondelete="CASCADE"), primary_key=True)
+    lemma: Mapped[str] = mapped_column(String(200))
+    term_language: Mapped[str] = mapped_column(String(20))
+    definition_language: Mapped[str | None] = mapped_column(String(20))
+
+
+class PassageSurface(Base):
+    __tablename__ = "passage_surfaces"
+    passage_id: Mapped[str] = mapped_column(ForeignKey("vocabulary_passages.id", ondelete="CASCADE"), primary_key=True)
+    surface: Mapped[str] = mapped_column(String(200))

@@ -15,6 +15,8 @@ class VocabularyRead(BaseModel):
     term: str
     normalized_term: str = Field(validation_alias=AliasChoices('display_normalized_term', 'normalized_term'))
     language: str = 'en'
+    lemma: str | None = None
+    definition_language: str | None = None
     base_definition: str | None = None
     mastery_level: int
     status: str

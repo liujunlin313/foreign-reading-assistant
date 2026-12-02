@@ -18,10 +18,11 @@ from reading_terms import vocabulary_key
 from reader_lexicon.basic import LOCAL
 from app.services.lexical_entries import local_entry
 from reader_lexicon import base_language
+from reader_lexicon.analysis import selection
 from app.core.database import get_db
 from app.services.catalog_access import can_read
 from app.models.entities import Article, ArticleVersion, Paragraph, Sentence
-from app.models.entities import Vocabulary, VocabularyPassage, VocabularySource, uid
+from app.models.entities import PassageSurface, Vocabulary, VocabularyLexeme, VocabularyPassage, VocabularySource, uid
 
 router = APIRouter(tags=["vocabulary"])
 
@@ -103,6 +104,8 @@ class Passage(BaseModel):
     text: str = Field(min_length=1, max_length=100000)
     term: str = Field(min_length=1, max_length=100)
     definition: str | None = Field(default=None, max_length=2500)
+    lemma: str | None = Field(default=None, min_length=1, max_length=100)
+    definition_language: str | None = Field(default=None, pattern=r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$")
 
 
 @router.post("/vocabulary/passages", status_code=201)
@@ -125,18 +128,36 @@ def save_passage(payload: Passage, db: Session = Depends(get_db)):
         raise HTTPException(422, "选区和原文不一致，请重新选择")
     context = sentence.content if sentence else _excerpt(text, payload.start, payload.end)
     ensure_user(db)
-    normalized = vocabulary_key(payload.term, article.language if payload.kind == "article" else payload.language)
+    language = article.language if payload.kind == "article" else payload.language
+    term = payload.term
+    if payload.lemma:
+        valid = any(hit.start == payload.start and hit.end == payload.end and hit.lemma == payload.lemma
+                    for hit in selection(text, payload.start, payload.end, language))
+        if not valid:
+            raise HTTPException(422, "词形与当前原文选区不匹配")
+        term = payload.lemma
+    normalized = vocabulary_key(term, language)
     db.execute(insert(Vocabulary).values(
-        id=uid(), user_id=current_user_id(), term=payload.term, normalized_term=normalized,
+        id=uid(), user_id=current_user_id(), term=term, normalized_term=normalized,
         base_definition=payload.definition).on_conflict_do_nothing(index_elements=["user_id", "normalized_term"]))
     item = db.scalar(select(Vocabulary).where(Vocabulary.user_id == current_user_id(),
                                               Vocabulary.normalized_term == normalized))
     if payload.definition and not item.base_definition:
         item.base_definition = payload.definition
-    db.execute(insert(VocabularyPassage).values(
+    lexical = insert(VocabularyLexeme).values(vocabulary_id=item.id, lemma=term,
+                term_language=language, definition_language=payload.definition_language if payload.definition else None)
+    db.execute(lexical.on_conflict_do_nothing())
+    if payload.definition_language and payload.definition and item.base_definition == payload.definition:
+        from sqlalchemy import update
+        db.execute(update(VocabularyLexeme).where(VocabularyLexeme.vocabulary_id == item.id)
+                   .values(definition_language=payload.definition_language))
+    passage_id = uid()
+    added = db.execute(insert(VocabularyPassage).values(id=passage_id,
         vocabulary_id=item.id, kind=payload.kind, material_id=payload.id, version_id=payload.version_id,
         title=title, section=payload.section, block_no=payload.block_no, paragraph_id=payload.paragraph_id,
         start=payload.start, end=payload.end, context_text=context).on_conflict_do_nothing())
+    if added.rowcount == 1:
+        db.add(PassageSurface(passage_id=passage_id,surface=payload.term))
     db.commit()
     return {"id": item.id, "term": item.term}
 
@@ -159,11 +180,13 @@ def owned(db, vocabulary_id):
 @router.get("/vocabulary/{vocabulary_id}/sources")
 def sources(vocabulary_id: str, db: Session = Depends(get_db)):
     row = owned(db, vocabulary_id)
-    passages = db.scalars(select(VocabularyPassage).where(VocabularyPassage.vocabulary_id == row.id)
+    passages = db.execute(select(VocabularyPassage,PassageSurface.surface).outerjoin(PassageSurface, PassageSurface.passage_id == VocabularyPassage.id)
+                          .where(VocabularyPassage.vocabulary_id == row.id)
                           .order_by(VocabularyPassage.added_at.desc())).all()
     result = [{"kind": p.kind, "id": p.material_id, "version_id": p.version_id, "title": p.title,
                "section": p.section, "block_no": p.block_no, "paragraph_id": p.paragraph_id,
-               "start": p.start, "end": p.end, "context": p.context_text} for p in passages]
+               "start": p.start, "end": p.end, "context": p.context_text,
+               "surface":surface or row.term, "language":row.language} for p,surface in passages]
     for previous in row.sources:
         article = db.get(Article, previous.article_id)
         if not can_read(db, article, current_user_id()):
