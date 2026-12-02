@@ -47,7 +47,7 @@ def export_data(destination):
         staging = Path(work) / "package"
         staging.mkdir()
         with (staging / FILES[0]).open("wb") as stream:
-            compose("exec","-T","db","pg_dump","-U","reader","-d","reader","-Fc",stdout=stream)
+            compose("exec","-T","db","pg_dump","-U","reader","-d","reader","-Fc","--exclude-table=reader_import_receipts",stdout=stream)
         with (staging / FILES[1]).open("wb") as stream:
             compose("exec","-T","library","python","/opt/reader/deploy/volume_files.py","pack",stdout=stream)
         public_catalog("export", staging / FILES[2])
@@ -73,9 +73,52 @@ def export_private(destination):
     print("Private account backup (contains password hashes):",destination)
 
 
+def restore_data(source):
+    dump, originals, catalog = [source / name for name in FILES]
+    manifest = source / "manifest.json"
+    legacy = source / "measurements.json"
+    if manifest.exists():
+        details = json.loads(manifest.read_text(encoding="utf-8"))
+        if details.get("format") != 1 or set(details["sha256"]) != set(FILES):
+            raise ValueError("Unknown or incomplete backup manifest.")
+        for name in FILES:
+            if not checked_file(source / name, details["sha256"][name]):
+                raise ValueError("Checksum mismatch: " + name)
+    elif legacy.exists():
+        details = json.loads(legacy.read_text(encoding="utf-8-sig"))
+        if dump.stat().st_size != details["dump_bytes"] or originals.stat().st_size != details["zip_bytes"]:
+            raise ValueError("Incomplete legacy library backup.")
+    else:
+        raise ValueError("Expected a verified backup directory or a legacy reader export.")
+    with dump.open("rb") as stream:
+        signature = hashlib.file_digest(stream, "sha256").hexdigest()
+    psql = ["exec", "-T", "db", "psql", "-X", "-v", "ON_ERROR_STOP=1", "-U", "reader", "-d", "reader"]
+    compose(*psql, "-c", "CREATE TABLE IF NOT EXISTS reader_import_receipts (digest text PRIMARY KEY)")
+    seen = compose(*psql, "-Atc", f"SELECT count(*) FROM reader_import_receipts WHERE digest='{signature}'", capture=True)
+    if seen.strip() != b"1":
+        if compose(*psql, "-Atc", "SELECT count(*) FROM books", capture=True).strip() != b"0":
+            raise ValueError("The destination library already has books. Restore to a fresh Compose project.")
+        with originals.open("rb") as stream:
+            compose("exec", "-T", "library", "python", "/opt/reader/deploy/volume_files.py", "unpack", stdin=stream)
+        # Validate extraction first. A failed pg_restore must never send partial SQL to psql.
+        with tempfile.TemporaryFile() as sql, dump.open("rb") as stream:
+            sql.write(b"LOCK TABLE books IN ACCESS EXCLUSIVE MODE;\\n")
+            sql.write(b"DO $$ BEGIN IF EXISTS(SELECT FROM books) THEN RAISE EXCEPTION 'Library is no longer empty'; END IF; END $$;\\n")
+            sql.flush()
+            compose("exec","-T","db","pg_restore","--data-only","--disable-triggers","--no-owner",
+                    "--no-privileges","--file=-",stdin=stream,stdout=sql)
+            sql.write(f"\\nINSERT INTO reader_import_receipts VALUES ('{signature}');\\n".encode())
+            sql.flush()
+            sql.seek(0)
+            compose(*psql, "--quiet", "--single-transaction", stdin=sql, stdout=subprocess.DEVNULL)
+    if catalog.exists():
+        public_catalog("import",catalog)
+    compose("exec","-T","library","python","-m","reader","stats")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=["export","private-backup"])
+    parser.add_argument("action",choices=["export","restore","private-backup"])
     parser.add_argument("path",type=Path)
     args = parser.parse_args()
-    {"export":export_data, "private-backup":export_private}[args.action](args.path.resolve())
+    {"export":export_data, "restore":restore_data, "private-backup":export_private}[args.action](args.path.resolve())

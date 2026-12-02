@@ -2,6 +2,8 @@
 !Dockerfile
 !backend
 !backend/requirements.txt
+!backend/prompts
+!backend/prompts/**
 !backend/app
 !backend/app/**
 !backend/alembic.ini
@@ -27,3 +29,15 @@
 **/.env
 **/*.egg-info
 **/build
+
+.git
+.reader-local
+backend/data
+library/data
+**/.venv
+**/.pytest_cache
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.db-wal
+**/*.db-shm

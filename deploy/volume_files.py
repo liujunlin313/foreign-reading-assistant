@@ -55,7 +55,7 @@ def private_snapshot():
         path = Path(work) / "accounts.sqlite"
         with sqlite3.connect(LEARNING.as_uri() + "?mode=ro", uri=True) as src, sqlite3.connect(path) as dst:
             src.backup(dst)
-            for table in ("login_sessions", "account_challenges", "account_rate_limits"):
+            for table in ("login_sessions", "account_challenges", "account_request_budgets"):
                 if dst.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
                     dst.execute(f"DELETE FROM {table}")
             dst.commit()
