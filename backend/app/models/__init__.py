@@ -4,3 +4,4 @@ from .entities import (
     AIAnalysis, KnowledgeNote, AgentTask, AgentStep, StudyRecord,
 )
 from .base import Base
+from .catalog import PublicArticle, PublicRevision, CatalogJob
