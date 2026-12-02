@@ -75,7 +75,7 @@
   <label for="bookChapters">章节</label><select id="bookChapters" class="tool-select"></select>
   <button type="button" id="previousPage" class="tool-btn">上一页</button>
   <button type="button" id="nextPage" class="tool-btn">下一页</button>
-</nav><div id="readerSource" class="reader-source" hidden></div><div id="syncConflict" class="reader-feedback" hidden>另一台设备也保存了阅读位置。
+</nav><div id="readerSource" class="reader-source" hidden></div><label id="readerTranslations" class="reader-translations" hidden>同篇译本 <select class="tool-select" aria-label="切换同篇译本"></select></label><div id="syncConflict" class="reader-feedback" hidden>另一台设备也保存了阅读位置。
 <button id="useRemoteMark" type="button" class="soft">读云端位置</button> <button id="keepLocalMark" type="button" class="soft">保留此位置</button></div>
 <article class="reader-content" id="readerContent"></article><div class="reader-feedback" id="readerStatus" role="status"></div><footer class="reader-foot"><button type="button" class="tool-btn" id="openInsights">精读分析</button><button class="tool-btn" id="saveMaterial">稍后读</button><button class="tool-btn" id="downloadChapter" type="button">保存离线</button><button class="tool-btn" id="nightReader" aria-pressed="false" type="button">夜间</button><button class="tool-btn" id="shareReading" type="button">分享续读位置</button><span id="progressLabel">阅读位置将自动保存</span><span>Esc 关闭</span></footer></section></div>
 <script>
@@ -165,6 +165,7 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeReader()});heal
 <script src="/assets/discovery.js"></script>
 <script src="/assets/catalog.js"></script>
 <script src="/assets/wordbook.js"></script>
+<script src="/assets/translations.js"></script>
 <script src="/assets/activity.js"></script>
 <script>
 LinguaAccount.ready.then(user => {
