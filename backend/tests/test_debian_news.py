@@ -29,7 +29,7 @@ def test_catalogue_limits_lingua_and_localized_acquisition(db, monkeypatch):
 
 
 def test_discover_uses_the_language_translation_directory(monkeypatch):
-    def tree(path, bucket):
+    def tree(path, bucket, ref=None):
         if path == "korean/News":
             return [{"type": "tree", "name": "2023"}]
         assert path == "korean/News/2023"

@@ -12,6 +12,7 @@ from app.models.catalog import PublicArticle, PublicRevision
 from app.models.entities import Article, ArticleVersion, User
 from app.services import debian_news, editions, plos
 from app.services.article_import import clean_text, import_article
+from app.services.catalog_topics import topic_for
 
 PUBLISHER = str(uuid5(NAMESPACE_URL, "urn:linguaflow:public-catalog"))
 FIELDS = ("title", "source_name", "source_url", "source_type", "author", "language", "category",
@@ -39,7 +40,8 @@ def verify_license(provider, external_id, data):
     if provider == debian_news.SOURCE:
         debian_news._day(external_id)
         valid = (lang in debian_news.LANGUAGES and data["source_name"] == debian_news.NAME
-                 and data["source_url"] == f"{debian_news.WEB}{external_id[:4]}/{external_id}.{lang}.html"
+                 and data["source_url"] in {base + f"{external_id[:4]}/{external_id}.{lang}.html"
+                                            for base in (debian_news.WEB, debian_news.ARCHIVE_WEB)}
                  and data["license_name"] == debian_news.PERMISSION)
     elif provider in editions.JOURNALS:
         valid = (lang == "en" and plos.PMC_ID.fullmatch(external_id) and data["source_url"] == plos.source_url(external_id)
@@ -74,6 +76,7 @@ def publish(db, provider, external_id, paper, *, retrieved_at=None, expected_ver
         raise ValueError("公共版本历史不一致")
     payload = dict(data, content=body, published_at=datetime.fromisoformat(data["published_at"]) if data["published_at"] else None)
     article, status = import_article(db, PUBLISHER, payload, commit=False, public_id=article_id, public_version=version_id)
+    article.category = topic_for(provider, data["title"])
     if previous is None:
         group = f"debian-news:{external_id}" if provider == debian_news.SOURCE else None
         db.add(PublicArticle(article_id=article.id, provider=provider, language=data["language"],
