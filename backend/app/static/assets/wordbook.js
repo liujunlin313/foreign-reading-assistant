@@ -4,7 +4,9 @@
   const readerModal = document.querySelector("#readerModal");
   const wordButton = document.querySelector("#saveWordBtn");
   const api = "/api/v1";
-  let active = null;
+  let active = null, picked = null;
+  const langNames=new Intl.DisplayNames(["zh-CN"],{type:"language"});
+  const langName=code=>code?langNames.of(code):"未标注";
   let selectionTimer;
   let selectionRequest = 0;
 
@@ -39,6 +41,10 @@
   const termLabel = element("strong");
   const dismiss = action("关闭词卡", () => { closeCard(); window.getSelection()?.removeAllRanges(); });
   header.append(termLabel, dismiss);
+  const choices=element("select");
+  choices.setAttribute("aria-label","查词范围");
+  const choiceLabel=element("label","查词范围","word-choice");
+  choiceLabel.append(choices);
   const gloss = element("p");
   gloss.setAttribute("role", "status");
   const credit = element("small");
@@ -48,8 +54,15 @@
     if (!word) return;
     save.disabled = true;
     try {
-      await json("/vocabulary/passages", "POST", word);
-      if (active === word) save.textContent = "已收藏";
+      try {
+        if(!navigator.onLine)throw new TypeError("offline");
+        await json("/vocabulary/passages","POST",word);
+        if(active===word)save.textContent="已收藏";
+      } catch(error) {
+        if(!(error instanceof TypeError))throw error;
+        await LinguaOffline.queueWord(word);
+        if(active===word)save.textContent="已在本机收藏，联网后同步";
+      }
     } catch (error) {
       if (active === word) { gloss.textContent = error.message; save.disabled = false; }
     }
@@ -58,7 +71,7 @@
   const frequency = action("查看词频与上下文", async () => {
     if (!active) return;
     const word = active;
-    const params = new URLSearchParams({kind:word.kind, id:word.id, version:word.version_id, term:word.term, limit:10});
+    const params = new URLSearchParams({kind:word.kind, id:word.id, version:word.version_id, term:word.lemma||word.term, match:word.lemma?"lemma":"literal", limit:10});
     try {
       const data = await json("/analysis/contexts?" + params);
       if (active !== word) return;
@@ -67,16 +80,25 @@
         const snippet = String(hit.text ?? "").trim();
         other.append(action(snippet.length > 100 ? snippet.slice(0,100)+"…" : snippet, async () => {
           try {
-            await jump({...word, ...hit, paragraph_id:hit.paragraph_id ?? null}, word.term);
+            await jump({...word, ...hit, paragraph_id:hit.paragraph_id ?? null}, hit.surface||word.term);
           } catch (error) { other.textContent = error.message; }
         }));
       }
     } catch (error) { if (active === word) other.textContent = error.message; }
   });
-  buttons.append(save, frequency, action("结合原文解释",()=>document.dispatchEvent(new Event("lingua:explain-selection"))));
-  card.append(header, gloss, credit, buttons, other);
+  const networkLookup=action("联网补查",async()=>{
+    const word=active;if(!word)return;
+    networkLookup.disabled=true;
+    try{
+      const item=await json("/dictionary?"+new URLSearchParams({term:word.lemma||word.term,language:word.language}));
+      if(word===active){word.definition=item.definition;word.definition_language=item.definition_language;showDefinition(item);}
+    }catch(error){if(word===active)gloss.textContent=error.message;}
+    finally{networkLookup.disabled=false;}
+  });
+  buttons.append(save, frequency, networkLookup, action("结合原文解释",()=>document.dispatchEvent(new Event("lingua:explain-selection"))));
+  card.append(header, choiceLabel, gloss, credit, buttons, other);
 
-  function closeCard() { active = null; ++selectionRequest; card.hidden = true; }
+  function closeCard() { picked=null;active=null; ++selectionRequest; card.hidden = true; }
   function getSelectionData() {
     const loc = window.LinguaReader?.location();
     const selection = window.getSelection();
@@ -96,30 +118,65 @@
       language:loc.language||'en',section:Number(loc.section ?? 0), block_no:Number(block.dataset.blockNo), paragraph_id:block.dataset.paragraphId || null,
       start, end:start+Array.from(term).length, term, text:block.textContent};
   }
-  async function showLookup(force) {
-    const word = getSelectionData();
-    if (!word) {
-      if (force && !active) document.querySelector("#readerStatus").textContent = "请先在正文中划选一个单词或短语。";
+  function showDefinition(entry){
+    const lang=entry.term_language||active.language;
+    gloss.textContent=entry.definition||'本地词库未收录这一选区，可收藏原句。';
+    gloss.lang=entry.definition_language||'zh-CN';
+    credit.textContent=[langName(lang)+'词条',entry.definition_language?langName(entry.definition_language)+'释义':'',
+      entry.source||''].filter(Boolean).join(' · ');
+    if(entry.source_url && /^https?:\/\//i.test(entry.source_url)){
+      const link=element('a','词典来源');link.href=entry.source_url;link.target='_blank';link.rel='noopener noreferrer';
+      credit.append(' · ',link);
+    }
+    networkLookup.hidden=Boolean(entry.definition)||!navigator.onLine;
+  }
+  function displayOptions(word,result){
+    const rows=result?.options?.length?result.options:[{start:word.start,end:word.end,surface:word.term,kind:'selected',term_language:word.language}];
+    choices.replaceChildren(...rows.map((item,i)=>{
+      const label=item.lemma&&item.lemma!==item.surface?item.surface+' → '+item.lemma:item.surface;
+      return new Option(label,i);
+    }));
+    choiceLabel.hidden=rows.length<2;
+    const first=rows.findIndex(o=>o.start===word.start&&o.end===word.end&&o.definition);
+    const next=rows.findIndex(o=>o.definition);
+    choices.selectedIndex=first>=0?first:Math.max(0,next);
+    function choose(){
+      const row=rows[choices.selectedIndex];
+      active={...word,term:row.surface,start:row.start,end:row.end,lemma:row.lemma||null,
+        definition:row.definition||null,definition_language:row.definition_language||null};
+      termLabel.textContent=row.surface;termLabel.lang=word.language;termLabel.dir='auto';
+      other.replaceChildren();save.disabled=false;save.textContent='加入生词本';
+      frequency.disabled=!navigator.onLine;
+      showDefinition(row);
+      if(!row.definition&&!result?.coverage?.local){
+        gloss.textContent=navigator.onLine?'该语种可用在线词典查询，也可收藏原句。':'此材料未保存该词条的离线释义，可先收藏原句。';
+      }
+    }
+    choices.onchange=choose;choose();
+  }
+  async function showLookup(force){
+    const word=getSelectionData();
+    if(!word){
+      if(force&&!active)document.querySelector('#readerStatus').textContent='请先划选一个词或短语。';
       return;
     }
-    if (active && ["id","version_id","section","block_no","start","end"].every(k => active[k] === word[k])) return;
-    active = word;
-    const requestId = ++selectionRequest;
-    termLabel.textContent = word.term;
-    gloss.textContent = "正在查词…"; credit.replaceChildren(); other.replaceChildren();
-    save.textContent = "加入生词本"; save.disabled = false; card.hidden = false;
-    try {
-      const entry = await json("/dictionary?"+new URLSearchParams({term:word.term,language:word.language}));
-      if (requestId !== selectionRequest) return;
-      word.definition = entry.definition || null;
-      gloss.textContent = entry.definition || "词典暂未收录这个词，可先收藏原句。";
-      credit.textContent = entry.source;
-      if (entry.source_url) {
-        const link = element("a", "词条来源" + (entry.license ? " · " + entry.license : ""));
-        link.href = entry.source_url; link.target = "_blank"; link.rel = "noopener noreferrer";
-        credit.append(" · ", link);
+    if(picked&&['id','version_id','section','block_no','start','end'].every(k=>picked[k]===word[k]))return;
+    picked=word;active=null;
+    const serial=++selectionRequest;
+    termLabel.textContent=word.term;gloss.textContent='正在查询…';credit.replaceChildren();other.replaceChildren();choiceLabel.hidden=true;
+    card.hidden=false;save.disabled=true;networkLookup.hidden=true;
+    try{
+      let data;
+      if(navigator.onLine){
+        try{data=await json('/dictionary/selection','POST',{language:word.language,text:word.text,start:word.start,end:word.end});}
+        catch(error){if(!(error instanceof TypeError))throw error;}
       }
-    } catch (error) { if (requestId === selectionRequest) gloss.textContent = error.message; }
+      if(!data)data=await LinguaOffline.selection(word);
+      if(serial===selectionRequest)displayOptions(word,data);
+    }catch(error){
+      if(serial!==selectionRequest)return;
+      displayOptions(word,null);gloss.textContent=error.message;
+    }
   }
   document.addEventListener("selectionchange", () => {
     clearTimeout(selectionTimer);
@@ -143,7 +200,8 @@
   document.querySelector(".topbar").append(launcher);
 
   async function jump(loc, term) {
-    await window.LinguaReader.open(loc);
+    const opened=await window.LinguaReader.open(loc);
+    if (!opened || (loc.version_id && opened.version_id!==loc.version_id)) throw Error("原文版本不可用");
     if (loc.start == null || loc.end == null) return;
     const block = [...body.querySelectorAll("[data-block-no], [data-paragraph-id]")].find(p =>
       loc.paragraph_id ? p.dataset.paragraphId === loc.paragraph_id : Number(p.dataset.blockNo) === loc.block_no);
@@ -180,7 +238,7 @@
         const row = element("section","","word-entry");
         const head = element("div","","study-row");
         head.append(element("strong",word.term));
-        if (word.language) head.append(element("small", word.language.toUpperCase()));
+        if (word.language) head.append(element("small", [langName(word.language)+"词条",word.definition_language?langName(word.definition_language)+"释义":""].filter(Boolean).join(" · ")));
         const mastery = element("select");
         mastery.setAttribute("aria-label",word.term+" 掌握度");
         ["新词","初识","学习中","较熟悉","熟悉","已掌握"].forEach((label,i) => mastery.add(new Option(label,i)));
@@ -202,7 +260,7 @@
               const excerpt = element("blockquote", origin.context);
               excerpt.append(action("回到《"+origin.title+"》",async () => {
                 dialog.close();
-                try { await jump(origin,word.term); }
+                try { await jump(origin,origin.surface||word.term); }
                 catch(error) { dialog.showModal(); status.textContent = error.message; }
               }));
               origins.append(excerpt);

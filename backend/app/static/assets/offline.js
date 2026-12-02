@@ -7,33 +7,107 @@
   let storage;
   function database(){
     if(!storage)storage=new Promise((resolve,reject)=>{
-      const open=indexedDB.open('lingua-offline',1);
-      open.onupgradeneeded=()=>open.result.createObjectStore('chapters',{keyPath:['owner','kind','id','version','section']}).createIndex('owner','owner');
+      const open=indexedDB.open('lingua-offline',2);
+      open.onupgradeneeded=()=>{
+        const db=open.result;
+        if(!db.objectStoreNames.contains('chapters'))db.createObjectStore('chapters',{keyPath:['owner','kind','id','version','section']}).createIndex('owner','owner');
+        if(!db.objectStoreNames.contains('words'))db.createObjectStore('words',{keyPath:['owner','key']}).createIndex('owner','owner');
+      };
       open.onerror=()=>reject(open.error);open.onsuccess=()=>resolve(open.result);
     });
     return storage;
   }
-  async function operation(mode,fn){
+  async function operation(mode,fn,name='chapters'){
     const db=await database();
     return new Promise((resolve,reject)=>{
-      const tx=db.transaction('chapters',mode);
-      const req=fn(tx.objectStore('chapters'));
+      const tx=db.transaction(name,mode);
+      const req=fn(tx.objectStore(name));
       tx.oncomplete=()=>resolve(req?.result);
       tx.onerror=()=>reject(tx.error);
       tx.onabort=()=>reject(tx.error||Error('离线存储已中止'));
     });
   }
   async function clearUser(owner){
-    await operation('readwrite',store=>{
+    await Promise.all(['chapters','words'].map(name=>operation('readwrite',store=>{
       const rows=store.index('owner').openCursor(IDBKeyRange.only(owner));
       rows.onsuccess=()=>{const cursor=rows.result;if(cursor){cursor.delete();cursor.continue();}};
-    });
+    },name)));
   }
   function owner(){return account.user?.id;}
   async function cached(target){
     if(!owner()||!target.version_id)return null;
     return operation('readonly',s=>s.get([owner(),target.kind,String(target.id),target.version_id,Number(target.section||0)])).catch(()=>null);
   }
+  async function prepareLexicon(record,language,status){
+    if(!['en','ja','zh'].includes(language.split('-')[0]))return null;
+    const packets={coverage:null,entries:Object.create(null),spans:Object.create(null)};
+    let batch=[],size=0;
+    async function flush(){
+      if(!batch.length)return;
+      const data=await request(API+'/dictionary/offline',{method:'POST',headers:{'Content-Type':'application/json','X-Lingua-User':record.owner},
+        body:JSON.stringify({language,paragraphs:batch})});
+      packets.coverage=data.coverage;
+      Object.assign(packets.entries,data.entries);
+      for(const row of data.paragraphs){
+        const spans=packets.spans[row.block_no]??=[];
+        for(const span of row.spans)spans.push(span);
+      }
+      batch=[];size=0;
+    }
+    status.textContent='正在准备本章的离线词典…';
+    const paragraphs=record.blocks?.map(b=>[b.block_no,b.body])||record.article.paragraphs.map(p=>[p.paragraph_index,p.content]);
+    for(const [block_no,body] of paragraphs){
+      const chars=Array.from(body);
+      for(let start=0;start<chars.length;start+=7900){
+        const text=chars.slice(start,start+8000).join('');
+        if(batch.length>=40||size+text.length>45000)await flush();
+        batch.push({block_no,offset:start,text});size+=text.length;
+        if(start+8000>=chars.length)break;
+      }
+    }
+    await flush();
+    return packets;
+  }
+  async function selection(word){
+    const lexicon=(await cached(word))?.lexicon;
+    if(!lexicon)return null;
+    const seen=new Set(),options=[];
+    for(const [start,end,lemma,kind] of lexicon.spans[word.block_no]||[]){
+      if(start>word.start||end<word.end)continue;
+      const key=JSON.stringify([start,end,lemma]);
+      if(seen.has(key))continue;
+      seen.add(key);
+      options.push({...lexicon.entries[lemma],surface:Array.from(word.text).slice(start,end).join(''),lemma,kind,start,end});
+    }
+    if(!options.some(o=>o.start===word.start&&o.end===word.end)){
+      options.unshift({start:word.start,end:word.end,surface:word.term,kind:'selected',term_language:word.language});
+    }
+    return {options,coverage:lexicon.coverage};
+  }
+  function sameActor(id){return id&&id===owner()&&localStorage.getItem('lingua.actor')===id;}
+  async function queueWord(word){
+    const actor=owner();
+    if(!sameActor(actor))throw Error('请登录后收藏。');
+    const key=JSON.stringify([word.kind,word.id,word.version_id,word.section,word.block_no,word.start,word.end]);
+    await operation('readwrite',s=>s.put({owner:actor,key,word}),'words');
+  }
+  let syncing=false;
+  async function flushWords(){
+    const actor=owner();
+    if(syncing||!sameActor(actor)||!navigator.onLine)return;
+    syncing=true;
+    try{
+      const records=await operation('readonly',s=>s.index('owner').getAll(actor),'words');
+      for(const row of records){
+        if(!sameActor(actor))break;
+        const res=await fetch(API+'/vocabulary/passages',{method:'POST',headers:{'Content-Type':'application/json','X-Lingua-User':actor},body:JSON.stringify(row.word)});
+        if(!res.ok)break;
+        await operation('readwrite',s=>s.delete([actor,row.key]),'words');
+      }
+    }catch{/* The next confirmed connection retries the same versioned selections. */}
+    finally{syncing=false;}
+  }
+  account.ready.then(flushWords);window.addEventListener('online',flushWords);
   async function downloadCurrent(){
     const loc=LinguaReader.location(), actor=owner();
     if(!actor){account.show();return;}
@@ -54,9 +128,10 @@
         }while(offset!=null);
         if(rec.blocks.length!==entry.block_count)throw Error('章节不完整，请重试');
       }else rec.article=await request(API+'/articles/'+loc.id+'/content?'+new URLSearchParams({version:loc.version_id}));
-      if(actor!==owner()||localStorage.getItem('lingua.actor')!==actor)return;
+      rec.lexicon=await prepareLexicon(rec,loc.language||'en',status);
+      if(!sameActor(actor))return;
       await operation('readwrite',s=>s.put(rec));
-      status.textContent='已保存，可从“离线阅读”打开。';
+      status.textContent=rec.lexicon?'本章及离线词典已保存。':'正文已保存。该语种查词需要联网。';
     }catch(error){status.textContent='保存失败：'+error.message;}
     finally{download.disabled=false;}
   }
@@ -78,7 +153,7 @@
       }
     }catch(error){list.textContent=error.message;}
   }
-  window.LinguaOffline={cached,clearUser};
+  window.LinguaOffline={cached,clearUser,selection,queueWord,flushWords};
   document.getElementById('openDownloads').onclick=show;
   download.onclick=downloadCurrent;
   if('serviceWorker' in navigator)navigator.serviceWorker.register('/reader-sw.js').catch(()=>{});

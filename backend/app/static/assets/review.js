@@ -17,7 +17,11 @@
       card.append(make('p',current.definition||'暂无已保存的释义'));
       const controls=make('div','','study-actions');card.append(controls);
       for(const [rating,label] of [['again','忘记'],['hard','模糊'],['good','记住']])controls.append(action(label,()=>submit(rating)));
-      if(current.location)controls.append(action('查看原文',()=>{dialog.close();LinguaReader.open(current.location);}));
+      if(current.location)controls.append(action('查看原文',async()=>{
+        dialog.close();
+        try{await LinguaWordbook.jump(current.location,current.location.surface||current.term);}
+        catch(error){dialog.showModal();status.textContent=error.message;}
+      }));
     }));
   }
   async function send(payload){
