@@ -50,7 +50,7 @@ def process(provider, language, limit, interval, *, session_factory=SessionLocal
             return "scheduled"
         job = db.get(CatalogJob, (provider, language))
         attempts = job.attempts
-        cursor = (job.result or {}).get("refresh_cursor", "")
+        cursor = (job.result or {}).get("refresh_cursor") or ""
         prior = select(PublicArticle.external_id).where(PublicArticle.provider == provider, PublicArticle.language == language)
         refresh = db.scalar(prior.where(PublicArticle.external_id > cursor).order_by(PublicArticle.external_id).limit(1))
         if not refresh:

@@ -14,6 +14,16 @@ XML = b"""<article xml:lang="en" xmlns:xlink="http://www.w3.org/1999/xlink">
 <back><ref-list><p>References.</p></ref-list></back></article>"""
 
 
+def test_ncbi_archive_fallback_verifies_the_same_pmc_article(monkeypatch):
+    def get(path, limit, repository=plos.BASE):
+        if repository == plos.BASE:
+            raise plos.SourceError("network") from OSError()
+        assert repository == plos.NCBI and "id=42" in path
+        return b"<pmc-articleset>" + XML + b"</pmc-articleset>"
+    monkeypatch.setattr(plos,"_get",get)
+    assert plos.download("PMC42")["title"] == "Solar fields"
+
+
 def test_plos_extracts_readable_body_and_attribution():
     paper = plos.parse_article(XML, "PMC42")
     assert paper["title"] == "Solar fields"

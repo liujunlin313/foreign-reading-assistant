@@ -6,6 +6,7 @@ from app.core.database import get_db
 from app.core.config import settings
 from app.core.identity import active_user, current_user_id
 from app.models.catalog import PublicRevision
+from app.models.shelf import SavedMaterial
 from app.services.catalog_access import visible_articles, can_read
 from app.models.entities import User, Article, ArticleVersion, Paragraph, Sentence, Vocabulary, VocabularySource, AgentTask, ReadingProgress
 from app.models.entities import AIAnalysis
@@ -45,7 +46,10 @@ def list_articles(q: str | None = None, title: str | None = None, category: str 
                   db: Session = Depends(get_db), difficulty_min: int | None = None,
                   difficulty_max: int | None = None):
     ensure_user(db)
-    stmt = select(Article).where(visible_articles(current_user_id()), Article.status == "ready",
+    actor = current_user_id()
+    saved = select(SavedMaterial.material_id).where(SavedMaterial.user_id == actor, SavedMaterial.kind == "article",
+                                                  SavedMaterial.material_id == Article.id).exists()
+    stmt = select(Article).where(or_(Article.user_id == actor, saved), visible_articles(actor), Article.status == "ready",
                                  Article.is_archived.is_(False))
     term = (title or q or "").strip()
     if term:
@@ -141,6 +145,7 @@ def article_content(article_id: str, db: Session = Depends(get_db), version: str
 
 
 class ReadingProgressPayload(__import__("pydantic").BaseModel):
+    version_id: str | None = None
     current_paragraph_id: str | None = None
     scroll_offset: float = 0
     reading_percent: float = 0
@@ -165,11 +170,12 @@ def put_progress(article_id: str, payload: ReadingProgressPayload, db: Session =
     article = db.scalar(select(Article).where(Article.id == article_id, visible_articles(active_user.get())))
     if article is None:
         raise HTTPException(404, "文章不存在")
-    version = db.get(ArticleVersion, article.current_version_id)
-    if payload.current_paragraph_id:
-        paragraph = db.get(Paragraph, payload.current_paragraph_id)
-        if paragraph is None or paragraph.version_id != version.id:
-            raise HTTPException(400, "阅读位置不属于当前文章版本")
+    paragraph = db.get(Paragraph, payload.current_paragraph_id) if payload.current_paragraph_id else None
+    version_id = payload.version_id or (paragraph.version_id if paragraph else article.current_version_id)
+    version = db.get(ArticleVersion, version_id)
+    if not version or version.article_id != article.id or (payload.current_paragraph_id and
+            (not paragraph or paragraph.version_id != version.id)):
+        raise HTTPException(400, "阅读位置不属于该文章版本")
     row = db.scalar(select(ReadingProgress).where(
         ReadingProgress.user_id == current_user_id(), ReadingProgress.article_id == article_id))
     if row is None:

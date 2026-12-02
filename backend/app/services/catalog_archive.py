@@ -1,4 +1,5 @@
 """A portable stream of licensed public versions. No user, shelf or activity tables are exported."""
+from datetime import datetime, timezone
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -30,7 +31,8 @@ def export_file(db, destination):
             for entry, version, revision in rows:
                 record = dict(format=FORMAT, provider=entry.provider, external_id=entry.external_id,
                               article_id=entry.article_id, version_id=version.id, version_number=version.version_number,
-                              retrieved_at=revision.retrieved_at, sha256=version.content_hash,
+                              retrieved_at=revision.retrieved_at, sha256=version.content_hash, parser_version=version.parser_version,
+                              version_created_at=version.created_at.replace(tzinfo=timezone.utc).isoformat(),
                               **revision.attribution, content=version.plain_text)
                 out.write(json.dumps(record, ensure_ascii=False, separators=(",", ":")) + "\n")
                 count += 1
@@ -71,8 +73,14 @@ def load_file(db, path, *, seed=False):
                         continue
                 article, status = publish(db, source, id, row, retrieved_at=row["retrieved_at"],
                                           expected_version=None if seed else row["version_id"])
-                if not seed and db.get(ArticleVersion, article.current_version_id).version_number != row["version_number"]:
-                    raise ValueError("资料包缺少先前版本")
+                if not seed:
+                    version = db.get(ArticleVersion, article.current_version_id)
+                    if version.version_number != row["version_number"]:
+                        raise ValueError("资料包缺少先前版本")
+                    if row.get("parser_version", version.parser_version) != version.parser_version:
+                        raise ValueError("不支持的段落解析版本")
+                    if row.get("version_created_at"):
+                        version.created_at = datetime.fromisoformat(row["version_created_at"])
                 total[status] += 1
             except (KeyError, TypeError, ValueError) as exc:
                 raise ValueError(f"第 {line_no} 行无效：{exc}") from exc

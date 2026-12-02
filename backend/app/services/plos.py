@@ -29,7 +29,10 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def _get(path: str, limit: int) -> bytes:
+NCBI = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils"
+
+
+def _get(path: str, limit: int, repository=BASE) -> bytes:
     # All callers construct a path under the fixed repository. Redirects are disabled.
     global _last_request
     with _rate_lock:
@@ -37,7 +40,7 @@ def _get(path: str, limit: int) -> bytes:
         if pause > 0:
             time.sleep(pause)
         _last_request = time.monotonic()
-    request = Request(BASE + path, headers={"User-Agent": "ForeignReadingAssistant/1.0"})
+    request = Request(repository + path, headers={"User-Agent": "ForeignReadingAssistant/1.0"})
     try:
         deadline = time.monotonic() + 100
         with build_opener(NoRedirect).open(request, timeout=45) as response:
@@ -104,6 +107,8 @@ def parse_article(data: bytes, article_id: str, journal=DEFAULT_JOURNAL) -> dict
         root = etree.fromstring(data, parser=parser)
     except etree.XMLSyntaxError as exc:
         raise SourceError("刊源返回了无法读取的文章 XML") from exc
+    if root.tag == "pmc-articleset" and len(root.findall("article")) == 1:
+        root = root.find("article")
     meta = root.find("front/article-meta")
     if meta is None:
         raise SourceError("缺少文章元数据")
@@ -145,5 +150,12 @@ def parse_article(data: bytes, article_id: str, journal=DEFAULT_JOURNAL) -> dict
 def download(article_id: str, journal=DEFAULT_JOURNAL) -> dict:
     if not PMC_ID.fullmatch(article_id):
         raise SourceError("文章编号无效")
-    return parse_article(_get(f"/{article_id}/fullTextXML", 6 * 1024 * 1024), article_id, journal)
+    limit = 6 * 1024 * 1024
+    try:
+        raw = _get(f"/{article_id}/fullTextXML", limit)
+    except SourceError as exc:
+        if not isinstance(exc.__cause__, (HTTPException, URLError, OSError)):
+            raise
+        raw = _get(f"/efetch.fcgi?db=pmc&id={article_id[3:]}&retmode=xml", limit, NCBI)
+    return parse_article(raw, article_id, journal)
 

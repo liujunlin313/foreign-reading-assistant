@@ -38,7 +38,7 @@
     if (mark.kind !== 'article') return;
     const elapsed = Math.floor((Date.now() - reading.started) / 1000);
     const payload = {
-      current_paragraph_id: mark.paragraph_id, scroll_offset: area.scrollTop,
+      version_id: mark.version_id, current_paragraph_id: mark.paragraph_id, scroll_offset: area.scrollTop,
       reading_percent: 100 * area.scrollTop / Math.max(1, area.scrollHeight - area.clientHeight),
       total_reading_seconds: reading.seconds + elapsed
     };

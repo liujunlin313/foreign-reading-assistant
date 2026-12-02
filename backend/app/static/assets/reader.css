@@ -33,6 +33,11 @@
 .find-status:not(:empty) {margin: 14px 0 6px;}
 .find-hit {display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 6px 12px; padding: 10px 0; border-bottom: 1px solid var(--line);}
 .find-hit strong {font-size: 14px; overflow-wrap: anywhere;}
+.catalog-actions {display: flex; gap: 6px; flex-wrap: wrap;}
+@media (max-width: 560px) {
+  #catalogRows .find-hit {grid-template-columns: minmax(0, 1fr);}
+  .catalog-actions .soft {min-height: 40px;}
+}
 .find-hit p, .find-feedback {font-size: 12px; color: #596c63; overflow-wrap: anywhere; margin: 3px 0;}
 .find-hit a, .reader-source a {color: #315b7e; font-size: 12px;}
 .find-feedback {grid-column: 1 / -1;}
