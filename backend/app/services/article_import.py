@@ -14,10 +14,11 @@ def sentences_with_offsets(text: str, base: int):
     # Split terminal punctuation only when followed by whitespace and a likely sentence start.
     closers = "\"'\u2019\u201d)]"
     pattern = re.compile(r"(?<!\bDr)(?<!\bMr)(?<!\bMrs)(?<!\bMs)(?<!\bProf)(?<!\be.g)[.!?](?:[\"'\u2019\u201d)]*)\s+(?=[\"'\u2018\u201c(]*[A-Z0-9])")
+    pattern = re.compile("(?:" + pattern.pattern + r")|[。！？؟।]+[”’」』]*")
     start = 0
     for match in pattern.finditer(text):
         end = match.end()
-        boundary = match.start() + 1
+        boundary = match.end() if match.group()[0] in "。！？؟।" else match.start() + 1
         while boundary < len(text) and text[boundary] in closers: boundary += 1
         value = text[start:boundary].strip()
         if value: yield value, base + start + len(text[start:boundary]) - len(text[start:boundary].lstrip()), base + boundary
@@ -58,7 +59,9 @@ def import_article(db: Session, user_id: str, payload: dict, *, commit: bool = T
             db.add(Sentence(paragraph_id=para.id, sentence_index=si, content=text, char_start=a, char_end=b, token_count=len(text.split())))
             count += 1
     version.sentence_count = count; article.current_version_id = version.id; article.content_hash = digest; article.status = "ready"
-    article.difficulty_level, article.difficulty_detail = reading_difficulty(content)
+    article.difficulty_level, article.difficulty_detail = reading_difficulty(content, article.language)
+    if article.language != "en":
+        version.word_count = article.difficulty_detail["word_count"]
     db.flush()
     if commit:
         db.commit()

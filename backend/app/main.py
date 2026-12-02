@@ -4,6 +4,7 @@ from app.api.bookmarks import router as bookmarks_router
 from app.api.accounts import router as accounts_router
 from app.core.identity import bind_identity
 from fastapi.staticfiles import StaticFiles
+from app.api.insights import router as insights_router
 from app.api.editions import router as editions_router
 from app.api.library import router as library_router
 from fastapi.responses import HTMLResponse
@@ -30,6 +31,7 @@ app = FastAPI(
 app.mount("/assets", StaticFiles(directory=Path(__file__).parent / "static" / "assets"), name="assets")
 app.include_router(bookmarks_router, prefix="/api/v1")
 app.include_router(accounts_router, prefix="/api/v1")
+app.include_router(insights_router, prefix="/api/v1")
 app.include_router(editions_router, prefix="/api/v1")
 app.include_router(library_router, prefix="/api/v1")
 app.include_router(router, prefix="/api/v1")

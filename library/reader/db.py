@@ -1,5 +1,8 @@
 
 """PostgreSQL persistence for book metadata, versions and pageable text."""
+from functools import lru_cache
+from contextlib import closing
+from reading_terms import profile
 import hashlib
 import os
 import re
@@ -175,6 +178,14 @@ def read_page(conn, book_id, section, offset, limit, version=None):
     end = offset + len(rows)
     return {"book_id": book_id, "version_id": version, "section_no": section, "blocks": rows,
             "next_offset": end if end < info["block_count"] else None}
+
+
+@lru_cache(maxsize=64)
+def book_keywords(book_id, version):
+    with closing(connect()) as conn, conn.transaction(), conn.cursor(name="keyword_blocks") as cur:
+        cur.execute("""SELECT section_no,block_no,body FROM blocks WHERE book_id=%s AND version_id=%s
+                       ORDER BY section_no,block_no""", (book_id, version))
+        return profile((r["section_no"],r["block_no"],None,r["body"]) for r in cur)
 
 
 def word_contexts(conn, book_id, version, term, offset, limit):

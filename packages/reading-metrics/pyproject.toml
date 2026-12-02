@@ -9,4 +9,4 @@ description = "Shared English reading difficulty estimates"
 requires-python = ">=3.11"
 
 [tool.setuptools]
-py-modules = ["reading_metrics"]
+py-modules = ["reading_metrics", "reading_terms"]

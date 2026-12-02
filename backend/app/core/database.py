@@ -69,14 +69,14 @@ def init_db():
     from app.models.entities import Article, ArticleVersion
     from reading_metrics import reading_difficulty
     with SessionLocal.begin() as session:
-        pending = session.execute(select(Article.id, Article.current_version_id, Article.difficulty_detail)
+        pending = session.execute(select(Article.id, Article.current_version_id, Article.difficulty_detail, Article.language)
                                   .where(Article.current_version_id.is_not(None))).all()
-        for article_id, version_id, detail in pending:
-            if (detail or {}).get("method") == "sentence_length_v2":
+        for article_id, version_id, detail, language in pending:
+            if (detail or {}).get("method") == ("sentence_length_v2" if language == "en" else "script_length_v1"):
                 continue
             body = session.scalar(select(ArticleVersion.plain_text).where(ArticleVersion.id == version_id))
             if body is not None:
-                level, details = reading_difficulty(body)
+                level, details = reading_difficulty(body, language)
                 session.execute(update(Article).where(Article.id == article_id,
                                                       Article.current_version_id == version_id)
                                 .values(difficulty_level=level, difficulty_detail=details))

@@ -60,9 +60,34 @@ def dictionary_entry(term: str):
         raise HTTPException(503, "词典服务暂时无法连接，可先收藏原句，再重新查询。") from exc
 
 
+@lru_cache(maxsize=512)
+def multilingual_entry(term, language):
+    from lxml.html import fragment_fromstring
+    url = "https://en.wiktionary.org/wiki/" + quote(term, safe="")
+    try:
+        response = httpx.get("https://en.wiktionary.org/api/rest_v1/page/definition/" + quote(term, safe=""),
+                             headers={"User-Agent": "LinguaFlow-Reader/1.0"}, timeout=7)
+        if response.status_code == 404:
+            entries = []
+        else:
+            response.raise_for_status()
+            entries = response.json().get(language, [])
+        meanings = [fragment_fromstring(d["definition"], create_parent="div").text_content()
+                    for entry in entries for d in entry.get("definitions", []) if d.get("definition")]
+        return {"term": term, "definition": " / ".join(meanings[:2]) or None,
+                "source": "Wiktionary", "source_url": url, "license": "CC BY-SA"}
+    except (httpx.HTTPError, ValueError, KeyError) as exc:
+        raise HTTPException(503, "多语词典暂时无法连接，可先收藏原句") from exc
+
+
 @router.get("/dictionary")
-def lookup(term: str = Query(min_length=1, max_length=100)):
+def lookup(term: str = Query(min_length=1, max_length=100), language: str = "en"):
     normalized = " ".join(term.lower().split()).replace("’", "'")
+    if language != "en":
+        from app.services.editions import LANGUAGES
+        if language not in LANGUAGES or not normalized or not any(c.isalpha() for c in normalized):
+            raise HTTPException(422, "无效的词条或语种")
+        return multilingual_entry(normalized, language)
     if not re.fullmatch(r"[a-z]+(?:[ '-][a-z]+)*", normalized):
         raise HTTPException(422, "请选中一个英文单词或短语")
     return dictionary_entry(normalized)

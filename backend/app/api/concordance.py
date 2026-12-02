@@ -35,7 +35,10 @@ async def concordance(kind: Literal["book", "article"], id: str, term: str = Que
         raise HTTPException(404, "文章版本不存在")
     paragraphs = db.scalars(select(Paragraph).where(Paragraph.version_id == edition.id)
                             .order_by(Paragraph.paragraph_index).execution_options(yield_per=100))
-    pattern = re.compile(r"(?<!\w)" + re.escape(term) + r"(?!\w)", re.IGNORECASE)
+    literal = re.escape(term)
+    if article.language not in {"zh", "ja"}:
+        literal = r"(?<!\w)" + literal + r"(?!\w)"
+    pattern = re.compile(literal, re.IGNORECASE)
     frequency, matches = 0, []
     for para in paragraphs:
         for occurrence in pattern.finditer(para.content):

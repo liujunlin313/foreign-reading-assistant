@@ -2,7 +2,10 @@
 import re
 
 
-def reading_difficulty(text):
+def reading_difficulty(text, language="en"):
+    if language != "en":
+        from reading_terms import multilingual_difficulty
+        return multilingual_difficulty(text, language)
     words = re.findall(r"[A-Za-z]+(?:['’-][A-Za-z]+)*", text)
     if not words:
         return None, {"method": "sentence_length_v2", "word_count": 0}

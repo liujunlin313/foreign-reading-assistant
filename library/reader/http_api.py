@@ -48,11 +48,20 @@ def serve(port):
                             raise ValueError("Invalid difficulty range")
                         self.reply(200, db.bookshelf(conn, term.strip(), offset, limit, minimum, maximum))
                         return
-                    match = re.fullmatch(r"/books/([0-9]+)/(contents|read|contexts)", url.path)
+                    match = re.fullmatch(r"/books/([0-9]+)/(contents|read|contexts|keywords)", url.path)
                     if match:
                         book = service.positive_id(match[1])
                         if match[2] == "contents":
                             result = db.contents(conn, book, value("version"))
+                        elif match[2] == "keywords":
+                            info = db.get_book(conn, book)
+                            version = value("version") or (info and info["current_version"])
+                            level = conn.execute("""SELECT difficulty_level FROM book_difficulty WHERE book_id=%s
+                                                    AND version_id=%s""", (book, version)).fetchone()
+                            exists = info and conn.execute("SELECT 1 FROM book_versions WHERE book_id=%s AND version_id=%s",
+                                                           (book, version)).fetchone()
+                            result = ({"version_id":version, "difficulty_level":level and level["difficulty_level"],
+                                       "keywords":db.book_keywords(book, version)} if exists else None)
                         elif match[2] == "contexts":
                             term = value("term", "").strip()
                             offset, limit = int(value("offset", 0)), int(value("limit", 20))

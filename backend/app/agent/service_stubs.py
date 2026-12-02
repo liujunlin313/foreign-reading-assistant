@@ -39,7 +39,7 @@ def build_services(db, deepseek=None):
         return {'article_id':a.id,'version_id':v.id,'title':a.title,'source_url':a.source_url,'paragraphs':[{'id':p.id,'paragraph_index':p.paragraph_index,'content':p.content,'char_start':p.char_start,'char_end':p.char_end} for p in ps]}
     def evaluate_difficulty(article_id):
         a = _article(article_id)
-        level, detail = reading_difficulty(_version(a).plain_text)
+        level, detail = reading_difficulty(_version(a).plain_text, a.language)
         a.difficulty_level=level; a.difficulty_detail=detail; db.commit()
         return {'article_id':a.id,'difficulty_level':level,'components':detail,'note':'项目内部启发式估算，不代表官方考试难度认证'}
     async def _analysis(kind,system_prompt,prompt,input_text,context=''):
