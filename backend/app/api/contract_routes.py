@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel, Field
 
+from app.api.lexicon import router as lexicon_router
 from app.api.concordance import router as concordance_router
 from app.api.wordbook import router as wordbook_router
 from app.api.activity import router as activity_router
@@ -15,6 +16,7 @@ from app.api.reviews import router as reviews_router
 
 router = APIRouter()
 router.include_router(reviews_router)
+router.include_router(lexicon_router)
 router.include_router(concordance_router)
 router.include_router(wordbook_router)
 router.include_router(activity_router)

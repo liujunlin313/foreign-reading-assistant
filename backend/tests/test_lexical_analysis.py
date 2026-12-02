@@ -23,3 +23,14 @@ def test_japanese_and_chinese_use_original_offsets():
     assert lookup("學校","zh-Hant")["lemma"]=="学校"
     assert coverage("ar")["local"] is False
 
+
+def test_selection_and_download_preserve_same_original_phrase_and_gloss():
+    from app.api.lexicon import Packet, Paragraph, Selection, offline_packet, resolve
+    text = "🪶 They took it into account."
+    start = text.index("took")
+    chosen = resolve(Selection(text=text,start=start,end=start+4,language="en"))
+    phrase = next(item for item in chosen["options"] if item["lemma"]=="take into account")
+    assert phrase["surface"]=="took it into account" and phrase["definition_language"]=="zh"
+    saved = offline_packet(Packet(language="en",paragraphs=[Paragraph(block_no=7,text=text)]))
+    assert saved["entries"][phrase["lemma"]]["definition"]==phrase["definition"]
+    assert [phrase["start"],phrase["end"],phrase["lemma"],"phrase"] in saved["paragraphs"][0]["spans"]

@@ -15,6 +15,9 @@ from app.api.routes import ensure_user
 from app.core.config import settings
 from app.core.identity import current_user_id
 from reading_terms import vocabulary_key
+from reader_lexicon.basic import LOCAL
+from app.services.lexical_entries import local_entry
+from reader_lexicon import base_language
 from app.core.database import get_db
 from app.services.catalog_access import can_read
 from app.models.entities import Article, ArticleVersion, Paragraph, Sentence
@@ -22,20 +25,7 @@ from app.models.entities import Vocabulary, VocabularyPassage, VocabularySource,
 
 router = APIRouter(tags=["vocabulary"])
 
-# Original concise glosses for common reading terms. Larger English vocabulary
-# is served by Free Dictionary API with attribution kept alongside the gloss.
-LOCAL = {
-    "bank": "银行；河岸", "account": "账户；记述；解释", "take into account": "把……考虑在内",
-    "set out": "出发；着手；阐明", "in turn": "依次；转而", "lead": "引导；领先；铅",
-    "novel": "小说；新颖的", "research": "研究；调查", "study": "学习；研究",
-    "evidence": "证据；依据", "science": "科学", "scientific": "科学的",
-    "climate": "气候", "change": "变化；改变", "environment": "环境",
-    "urban": "城市的", "impact": "影响；冲击", "sleep": "睡眠", "health": "健康",
-    "war": "战争", "peace": "和平", "society": "社会", "learning": "学习",
-    "artificial intelligence": "人工智能", "economy": "经济", "value": "价值；重视",
-    "matter": "物质；事情；要紧", "record": "记录；记载", "context": "语境；背景",
-    "light": "光；轻的；点亮", "spring": "春天；泉水；弹簧", "read": "阅读",
-}
+
 
 
 @lru_cache(maxsize=1024)
@@ -85,14 +75,18 @@ def multilingual_entry(term, language):
 @router.get("/dictionary")
 def lookup(term: str = Query(min_length=1, max_length=100), language: str = "en"):
     normalized = " ".join(term.lower().split()).replace("’", "'")
-    if language != "en":
+    found = local_entry(normalized,language)
+    if found:
+        return {**found,"term":term}
+    if base_language(language) != "en":
         from app.services.editions import EDITION_LABELS
         if language not in EDITION_LABELS or not normalized or not any(c.isalpha() for c in normalized):
             raise HTTPException(422, "无效的词条或语种")
-        return multilingual_entry(normalized, language)
+        result = multilingual_entry(normalized, base_language(language))
+        return {**result,"term_language":language,"definition_language":"en","local":False}
     if not re.fullmatch(r"[a-z]+(?:[ '-][a-z]+)*", normalized):
         raise HTTPException(422, "请选中一个英文单词或短语")
-    return dictionary_entry(normalized)
+    return {**dictionary_entry(normalized),"term_language":language,"definition_language":"en","local":False}
 
 
 class Passage(BaseModel):
