@@ -97,8 +97,12 @@ def chunk_paragraphs(paragraphs, max_chars: int = 4500) -> list[str]:
         chunks.append(current)
     return chunks
 
+from app.core.identity import current_user_id
+
+
 class AnalysisService:
-    def __init__(self, db: Session, client, user_id="local-user"): self.db, self.client, self.user_id = db, client, user_id
+    def __init__(self, db: Session, client, user_id=None):
+        self.db, self.client, self.user_id = db, client, user_id or current_user_id()
 
     @staticmethod
     def _parse_json_object(content: str) -> dict:
@@ -212,7 +216,7 @@ class AnalysisService:
         return await self._run("paragraph", {"paragraph": paragraph, "previous_context": previous_context or "", "next_context": next_context or ""}, article_id=article_id, paragraph_id=paragraph_id)
     async def summarize_article(self, article_id, version_id=None):
         article = self.db.get(Article, article_id)
-        if not article:
+        if not article or article.user_id != self.user_id:
             raise ValueError("Article not found")
         version = self.db.get(ArticleVersion, version_id or article.current_version_id)
         if not version or version.article_id != article.id:

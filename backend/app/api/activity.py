@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.api.routes import ensure_user
 from app.core.config import settings
+from app.core.identity import current_user_id
 from app.core.database import get_db
 from app.models.entities import Article, ArticleVersion, StudyRecord
 
@@ -53,13 +54,13 @@ def log_reading(payload: ReadingInterval, db: Session = Depends(get_db)):
     if loc.kind == "article":
         article = db.get(Article, loc.id)
         version = db.get(ArticleVersion, loc.version_id)
-        if not article or article.user_id != settings.default_user_id or not version or version.article_id != article.id:
+        if not article or article.user_id != current_user_id() or not version or version.article_id != article.id:
             raise HTTPException(404, "找不到对应的文章版本")
     end = payload.ended_at.replace(microsecond=0)
     metadata = {"local_end": end.isoformat(), "seconds": payload.seconds, "completed": payload.completed,
                 "location": loc.model_dump()}
     result = db.execute(insert(StudyRecord).values(
-        id=str(payload.event_id), user_id=settings.default_user_id,
+        id=str(payload.event_id), user_id=current_user_id(),
         article_id=loc.id if loc.kind == "article" else None, event_type="reading_interval",
         created_at=end.astimezone(timezone.utc), metadata_json=metadata).on_conflict_do_nothing(index_elements=["id"]))
     db.commit()
@@ -85,7 +86,7 @@ def learning_calendar(month: str = Query(pattern=r"^[0-9]{4}-[0-9]{2}$"), db: Se
     begin = datetime.combine(first, datetime.min.time(), timezone.utc) - timedelta(days=1)
     stop = datetime.combine(after, datetime.min.time(), timezone.utc) + timedelta(days=1)
     events = db.scalars(select(StudyRecord).where(
-        StudyRecord.event_type == "reading_interval", StudyRecord.user_id == settings.default_user_id,
+        StudyRecord.event_type == "reading_interval", StudyRecord.user_id == current_user_id(),
         StudyRecord.created_at >= begin, StudyRecord.created_at < stop).order_by(StudyRecord.created_at)).all()
     days = {}
     for event in events:

@@ -58,3 +58,27 @@ def test_verified_email_resets_password_and_revokes_sessions(account_app, monkey
         assert laptop.post("/api/v1/auth/login",json=credentials).status_code == 401
         assert laptop.post("/api/v1/auth/login",json={**credentials,"password":reset["new_password"]}).status_code == 200
 
+
+
+def test_readers_cannot_use_another_readers_material_or_agent_task(account_app, db):
+    from app.models.entities import AgentTask
+    with TestClient(account_app) as first, TestClient(account_app) as second:
+        owner = signup(first, "reader-a").json()["user"]
+        stranger = signup(second, "reader-b").json()["user"]
+        created = first.post("/api/v1/articles", json={"title":"Private notes", "content":"Only the owner reads this."})
+        assert created.status_code == 201
+        aid = created.json()["id"]
+        content = first.get(f"/api/v1/articles/{aid}/content").json()
+        paragraph = content["paragraphs"][0]
+        sentence = paragraph["sentences"][0]
+        assert second.get("/api/v1/articles").json() == []
+        assert second.get(f"/api/v1/articles/{aid}/content").status_code == 404
+        assert second.post("/api/v1/vocabulary", json={
+            "term":"owner","context_text":"only","article_id":aid,
+            "version_id":content["version_id"],"sentence_id":sentence["id"]}).status_code == 404
+        assert second.post("/api/v1/ai/word-explain", json={"term":"owner","sentence_id":sentence["id"]}).status_code == 404
+        db.add(AgentTask(id="owner-task",user_id=owner["id"],user_input="Read",status="pending"))
+        db.commit()
+        assert second.get("/api/v1/agent/tasks/owner-task").status_code == 404
+        assert second.get("/api/v1/users/me",headers={"X-Lingua-User":owner["id"]}).status_code == 409
+        assert first.get("/api/v1/users/me").json()["id"] != stranger["id"]

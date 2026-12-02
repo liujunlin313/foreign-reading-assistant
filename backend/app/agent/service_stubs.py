@@ -4,12 +4,13 @@ from reading_metrics import reading_difficulty
 from datetime import datetime, timezone, timedelta
 from sqlalchemy import select, text
 from app.core.config import settings
+from app.core.identity import current_user_id
 from app.models.entities import (Article, ArticleVersion, Paragraph, Sentence, Vocabulary, VocabularySource,
     ReadingProgress, AIAnalysis, KnowledgeNote, StudyRecord)
 from app.services.analysis import AnalysisService
 
 def build_services(db, deepseek=None):
-    user_id=settings.default_user_id
+    user_id=current_user_id()
     analyzer = AnalysisService(db, deepseek) if deepseek is not None else None
     def _article(article_id):
         a=db.scalar(select(Article).where(Article.id==article_id, Article.user_id==user_id))

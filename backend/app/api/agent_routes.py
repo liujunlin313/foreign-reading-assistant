@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select
 from app.core.database import get_db
 from app.core.config import settings
+from app.core.identity import current_user_id
 from app.models.entities import User, AgentTask, AgentStep
 from app.schemas.agent import AgentTaskCreate, AgentTaskAccepted, AgentTaskRead, AgentConfirm
 from app.agent.definitions import build_registry
@@ -12,12 +13,12 @@ from app.agent.service_stubs import build_services
 
 router=APIRouter()
 def _ensure_user(db):
-    user=db.get(User,settings.default_user_id)
+    user=db.get(User,current_user_id())
     if not user:
-        user=User(id=settings.default_user_id,username='local'); db.add(user); db.commit()
+        user=User(id=current_user_id(),username='local'); db.add(user); db.commit()
     return user
 def _get_task(db,task_id):
-    task=db.scalar(select(AgentTask).where(AgentTask.id==task_id,AgentTask.user_id==settings.default_user_id))
+    task=db.scalar(select(AgentTask).where(AgentTask.id==task_id,AgentTask.user_id==current_user_id()))
     if not task: raise HTTPException(404,'任务不存在')
     return task
 def _orchestrator(db,task):
@@ -38,7 +39,7 @@ def _single_message(db, task, answer):
 async def create_task(payload:AgentTaskCreate,db:Session=Depends(get_db)):
     _ensure_user(db)
     if not settings.deepseek_api_key: raise HTTPException(503,'DeepSeek API 未配置，请在 backend/.env 设置 DEEPSEEK_API_KEY')
-    task=AgentTask(user_id=settings.default_user_id,user_input=payload.message,status='planning'); db.add(task); db.commit(); db.refresh(task)
+    task=AgentTask(user_id=current_user_id(),user_input=payload.message,status='planning'); db.add(task); db.commit(); db.refresh(task)
     try:
         result=await _orchestrator(db,task).run(payload.message,payload.context)
         db.refresh(task)

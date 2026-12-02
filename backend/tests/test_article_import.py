@@ -52,7 +52,7 @@ from io import BytesIO
 from docx import Document
 from fastapi.testclient import TestClient
 
-def test_docx_upload_extracts_and_imports_article(db, monkeypatch):
+def test_docx_upload_extracts_and_imports_article(db, monkeypatch, trusted_reader_http):
     import app.main as main
     monkeypatch.setattr(main, "init_db", lambda: None)
     from app.core.database import get_db
@@ -81,7 +81,7 @@ def test_docx_upload_extracts_and_imports_article(db, monkeypatch):
     main.app.dependency_overrides.clear()
 
 
-def test_pdf_upload_extracts_and_imports_article(db, monkeypatch):
+def test_pdf_upload_extracts_and_imports_article(db, monkeypatch, trusted_reader_http):
     import app.main as main
     monkeypatch.setattr(main, "init_db", lambda: None)
     from app.core.database import get_db

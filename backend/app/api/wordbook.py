@@ -13,6 +13,7 @@ from typing import Literal
 
 from app.api.routes import ensure_user
 from app.core.config import settings
+from app.core.identity import current_user_id
 from app.core.database import get_db
 from app.models.entities import Article, ArticleVersion, Paragraph, Sentence
 from app.models.entities import Vocabulary, VocabularyPassage, VocabularySource, uid
@@ -91,7 +92,7 @@ def save_passage(payload: Passage, db: Session = Depends(get_db)):
         paragraph = db.get(Paragraph, payload.paragraph_id) if payload.paragraph_id else None
         version = db.get(ArticleVersion, payload.version_id)
         article = db.get(Article, payload.id)
-        if (not article or article.user_id != settings.default_user_id or not version or version.article_id != article.id
+        if (not article or article.user_id != current_user_id() or not version or version.article_id != article.id
                 or not paragraph or paragraph.version_id != version.id or paragraph.paragraph_index != payload.block_no):
             raise HTTPException(422, "所选位置与文章版本不匹配")
         text, title = paragraph.content, article.title
@@ -104,9 +105,9 @@ def save_passage(payload: Passage, db: Session = Depends(get_db)):
     ensure_user(db)
     normalized = " ".join(payload.term.casefold().split())
     db.execute(insert(Vocabulary).values(
-        id=uid(), user_id=settings.default_user_id, term=payload.term, normalized_term=normalized,
+        id=uid(), user_id=current_user_id(), term=payload.term, normalized_term=normalized,
         base_definition=payload.definition).on_conflict_do_nothing(index_elements=["user_id", "normalized_term"]))
-    item = db.scalar(select(Vocabulary).where(Vocabulary.user_id == settings.default_user_id,
+    item = db.scalar(select(Vocabulary).where(Vocabulary.user_id == current_user_id(),
                                               Vocabulary.normalized_term == normalized))
     if payload.definition and not item.base_definition:
         item.base_definition = payload.definition
@@ -128,7 +129,7 @@ def _excerpt(text, start, end):
 
 def owned(db, vocabulary_id):
     row = db.get(Vocabulary, vocabulary_id)
-    if not row or row.user_id != settings.default_user_id:
+    if not row or row.user_id != current_user_id():
         raise HTTPException(404, "生词不存在")
     return row
 
@@ -143,6 +144,8 @@ def sources(vocabulary_id: str, db: Session = Depends(get_db)):
                "start": p.start, "end": p.end, "context": p.context_text} for p in passages]
     for previous in row.sources:
         article = db.get(Article, previous.article_id)
+        if not article or article.user_id != current_user_id():
+            continue
         sentence = db.get(Sentence, previous.sentence_id) if previous.sentence_id else None
         result.append({"kind": "article", "id": previous.article_id, "version_id": previous.version_id,
                        "title": article.title if article else "文章", "context": previous.context_text,

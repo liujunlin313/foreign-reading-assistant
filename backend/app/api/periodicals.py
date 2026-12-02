@@ -11,6 +11,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.identity import current_user_id
 from app.core.database import get_db
 from app.models.entities import Article, PeriodicalTask, User
 from app.services import plos
@@ -33,7 +34,7 @@ def discover(q: str = Query(min_length=1, max_length=150), limit: int = Query(8,
 
 
 def _task(db, source_id):
-    row = db.get(PeriodicalTask, (settings.default_user_id, source_id))
+    row = db.get(PeriodicalTask, (current_user_id(), source_id))
     if row is None:
         raise HTTPException(404, "采集任务不存在")
     return {"task_id": source_id, "status": row.status, "article_id": row.article_id,
@@ -49,11 +50,11 @@ def task_status(task_id: str, db: Session = Depends(get_db)):
 
 
 def _acquire(source_id, db):
-    user_id = settings.default_user_id
+    user_id = current_user_id()
     token = str(uuid.uuid4())
     now = int(time.time())
-    db.execute(insert(User).values(id=user_id, username="local").on_conflict_do_nothing(
-        index_elements=["id"]))
+    from app.api.routes import ensure_user
+    ensure_user(db)
     work = insert(PeriodicalTask).values(
         user_id=user_id, source_id=source_id, status="fetching", attempts=1,
         lease_until=now + 180, attempt_token=token)
@@ -93,7 +94,7 @@ def _acquire(source_id, db):
 def acquire(selection: Selection, db: Session = Depends(get_db)):
     if selection.prefer_local:
         article_id = db.scalar(select(Article.id).where(
-            Article.user_id == settings.default_user_id, Article.source_url == plos.source_url(selection.id),
+            Article.user_id == current_user_id(), Article.source_url == plos.source_url(selection.id),
             Article.source_name == plos.JOURNAL, Article.status == "ready", Article.is_archived.is_(False)))
         if article_id:
             return {"status": "local", "article_id": article_id, "task_id": selection.id}

@@ -1,6 +1,6 @@
 from fastapi.testclient import TestClient
 
-def test_v2_reader_progress_and_sentence_payload(db, monkeypatch):
+def test_v2_reader_progress_and_sentence_payload(db, monkeypatch, trusted_reader_http):
     import app.main as main
     monkeypatch.setattr(main, "init_db", lambda: None)
     from app.core.database import get_db

@@ -3,6 +3,7 @@ from sqlalchemy.orm import Session
 from sqlalchemy import select, text, or_
 from app.core.database import get_db
 from app.core.config import settings
+from app.core.identity import current_user_id
 from app.models.entities import User, Article, ArticleVersion, Paragraph, Sentence, Vocabulary, VocabularySource, AgentTask, ReadingProgress
 from app.models.entities import AIAnalysis
 from app.agent.deepseek import DeepSeekClient, DeepSeekError
@@ -15,9 +16,9 @@ import uuid, hashlib
 router = APIRouter()
 
 def ensure_user(db: Session):
-    user = db.get(User, settings.default_user_id)
+    user = db.get(User, current_user_id())
     if user is None:
-        user = User(id=settings.default_user_id, username="local")
+        user = User(id=current_user_id(), username="local")
         db.add(user); db.commit()
     return user
 
@@ -41,7 +42,7 @@ def list_articles(q: str | None = None, title: str | None = None, category: str 
                   db: Session = Depends(get_db), difficulty_min: int | None = None,
                   difficulty_max: int | None = None):
     ensure_user(db)
-    stmt = select(Article).where(Article.user_id == settings.default_user_id, Article.status == "ready",
+    stmt = select(Article).where(Article.user_id == current_user_id(), Article.status == "ready",
                                  Article.is_archived.is_(False))
     term = (title or q or "").strip()
     if term:
@@ -55,7 +56,7 @@ def list_articles(q: str | None = None, title: str | None = None, category: str 
 @router.post("/articles", response_model=ArticleRead, status_code=201)
 def create_article(payload: ArticleCreate, db: Session = Depends(get_db)):
     ensure_user(db)
-    article, _ = import_article(db, settings.default_user_id, payload.model_dump())
+    article, _ = import_article(db, current_user_id(), payload.model_dump())
     return article
 
 @router.post("/articles/upload", response_model=ArticleRead, status_code=201)
@@ -96,7 +97,7 @@ async def upload_article(request: Request, title: str | None = None, filename: s
     if not content.strip():
         raise HTTPException(422, "文档正文为空，无法导入")
     ensure_user(db)
-    article, _ = import_article(db, settings.default_user_id, {
+    article, _ = import_article(db, current_user_id(), {
         "title": resolved_title, "content": content, "author": author,
         "source_name": source_name or "本地文档导入", "category": category or "general",
         "source_type": "upload"
@@ -117,14 +118,14 @@ def search_articles(q: str, source_name: str | None = None, difficulty_min: int 
         JOIN articles AS a ON a.current_version_id = f.version_id
         WHERE paragraph_fts MATCH :phrase AND a.user_id = :user AND NOT a.is_archived
         ORDER BY bm25(paragraph_fts) LIMIT :cap
-    """), {"phrase": phrase, "user": settings.default_user_id, "cap": limit * 10}).mappings().all()
+    """), {"phrase": phrase, "user": current_user_id(), "cap": limit * 10}).mappings().all()
     snippets = {}
     for row in rows:
         hits = snippets.setdefault(row["article_id"], [])
         if len(hits) < 3:
             hits.append(row["content"])
     stmt = select(Article).where(
-        Article.user_id == settings.default_user_id, Article.status == "ready", Article.is_archived.is_(False),
+        Article.user_id == current_user_id(), Article.status == "ready", Article.is_archived.is_(False),
         or_(Article.id.in_(snippets.keys()), Article.title.icontains(query, autoescape=True)),
     )
     if source_name: stmt = stmt.where(Article.source_name == source_name)
@@ -138,7 +139,7 @@ def search_articles(q: str, source_name: str | None = None, difficulty_min: int 
 
 @router.get("/articles/{article_id}/content", response_model=ArticleContentRead)
 def article_content(article_id: str, db: Session = Depends(get_db), version: str | None = None):
-    article = db.scalar(select(Article).where(Article.id == article_id, Article.user_id == settings.default_user_id))
+    article = db.scalar(select(Article).where(Article.id == article_id, Article.user_id == current_user_id()))
     if not article: raise HTTPException(404, "文章不存在")
     version = db.get(ArticleVersion, version or article.current_version_id)
     if version is None or version.article_id != article.id:
@@ -164,7 +165,7 @@ class ReadingProgressPayload(__import__("pydantic").BaseModel):
 def get_progress(article_id: str, db: Session = Depends(get_db)):
     ensure_user(db)
     row = db.scalar(select(ReadingProgress).where(
-        ReadingProgress.user_id == settings.default_user_id,
+        ReadingProgress.user_id == current_user_id(),
         ReadingProgress.article_id == article_id))
     if row is None:
         return {"article_id": article_id, "reading_percent": 0, "scroll_offset": 0,
@@ -176,7 +177,7 @@ def get_progress(article_id: str, db: Session = Depends(get_db)):
 @router.put("/reading/{article_id}/progress")
 def put_progress(article_id: str, payload: ReadingProgressPayload, db: Session = Depends(get_db)):
     ensure_user(db)
-    article = db.scalar(select(Article).where(Article.id == article_id, Article.user_id == settings.default_user_id))
+    article = db.scalar(select(Article).where(Article.id == article_id, Article.user_id == current_user_id()))
     if article is None:
         raise HTTPException(404, "文章不存在")
     version = db.get(ArticleVersion, article.current_version_id)
@@ -185,9 +186,9 @@ def put_progress(article_id: str, payload: ReadingProgressPayload, db: Session =
         if paragraph is None or paragraph.version_id != version.id:
             raise HTTPException(400, "阅读位置不属于当前文章版本")
     row = db.scalar(select(ReadingProgress).where(
-        ReadingProgress.user_id == settings.default_user_id, ReadingProgress.article_id == article_id))
+        ReadingProgress.user_id == current_user_id(), ReadingProgress.article_id == article_id))
     if row is None:
-        row = ReadingProgress(user_id=settings.default_user_id, article_id=article_id, version_id=version.id)
+        row = ReadingProgress(user_id=current_user_id(), article_id=article_id, version_id=version.id)
         db.add(row)
     row.version_id = version.id
     row.current_paragraph_id = payload.current_paragraph_id
@@ -206,15 +207,38 @@ def crawler_fetch(payload: CrawlRequest, db: Session = Depends(get_db)):
 
 @router.get("/vocabulary", response_model=list[VocabularyRead])
 def list_vocabulary(db: Session = Depends(get_db)):
-    return db.scalars(select(Vocabulary).where(Vocabulary.user_id == settings.default_user_id)).all()
+    return db.scalars(select(Vocabulary).where(Vocabulary.user_id == current_user_id())).all()
+
+def verify_source(db, article_id=None, version_id=None, paragraph_id=None, sentence_id=None):
+    """Resolve a supplied passage upwards and enforce ownership and internal consistency."""
+    def require(value):
+        if not value:
+            raise HTTPException(404, "原文位置不存在")
+    if sentence_id:
+        sentence = db.get(Sentence, sentence_id)
+        require(sentence and (not paragraph_id or sentence.paragraph_id == paragraph_id))
+        paragraph_id = sentence.paragraph_id
+    if paragraph_id:
+        paragraph = db.get(Paragraph, paragraph_id)
+        require(paragraph and (not version_id or paragraph.version_id == version_id))
+        version_id = paragraph.version_id
+    if version_id:
+        edition = db.get(ArticleVersion, version_id)
+        require(edition and (not article_id or edition.article_id == article_id))
+        article_id = edition.article_id
+    if article_id:
+        article = db.get(Article, article_id)
+        require(article and article.user_id == current_user_id())
+
 
 @router.post("/vocabulary", status_code=201)
 def add_vocabulary(payload: VocabularyCreate, db: Session = Depends(get_db)):
+    verify_source(db, payload.article_id, payload.version_id, sentence_id=payload.sentence_id)
     normalized = payload.term.strip().lower()
-    item = db.scalar(select(Vocabulary).where(Vocabulary.user_id == settings.default_user_id,
+    item = db.scalar(select(Vocabulary).where(Vocabulary.user_id == current_user_id(),
                                                Vocabulary.normalized_term == normalized))
     if item is None:
-        item = Vocabulary(user_id=settings.default_user_id, term=payload.term.strip(), normalized_term=normalized)
+        item = Vocabulary(user_id=current_user_id(), term=payload.term.strip(), normalized_term=normalized)
         db.add(item); db.flush()
     source = VocabularySource(vocabulary_id=item.id, article_id=payload.article_id,
         version_id=payload.version_id, sentence_id=payload.sentence_id, context_text=payload.context_text,
@@ -225,6 +249,7 @@ def add_vocabulary(payload: VocabularyCreate, db: Session = Depends(get_db)):
 async def _run_analysis(kind, text_value, context, db, article_id=None, version_id=None,
                         paragraph_id=None, sentence_id=None, target_exam="INTEREST",
                         proficiency_level=3):
+    verify_source(db, article_id, version_id, paragraph_id, sentence_id)
     if not settings.deepseek_api_key:
         raise HTTPException(503, "DEEPSEEK_API_KEY 未配置")
     from app.services.analysis import AnalysisService
