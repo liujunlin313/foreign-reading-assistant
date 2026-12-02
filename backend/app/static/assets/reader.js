@@ -14,7 +14,10 @@
   let previousFocus;
   let saveTimer;
   const pendingSaves = new Map();
-  const storeKey = target => LinguaAccount.key('bookmark.' + target.kind + '.' + target.id);
+  function storeKey(target) {
+    const name = 'bookmark.' + target.kind + '.' + target.id;
+    return LinguaAccount.key(name) || 'lingua.guest.' + name;
+  }
 
   function recall(key) {
     try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
@@ -176,12 +179,14 @@
     byId('progressLabel').textContent = '本节第 ' + (offset + 1) + '–' + (offset + data.blocks.length) + ' 段 / ' + entry.block_count + ' 段';
   }
 
-  async function open(target) {
+  async function open(target, {resumeDownload = false} = {}) {
     const serial = ++requestId;
     try {
       const saved = await LinguaBookmarks.resolve(target) || recall(storeKey(target));
       const specified = target.version_id || target.paragraph_id || target.section != null || target.block_no != null;
-      const resume = !specified && saved;
+      const sameDownload = resumeDownload && saved?.version_id === target.version_id
+        && (target.kind === 'article' || saved?.section === target.section);
+      const resume = saved && (!specified || sameDownload);
       if (target.kind === 'book') {
         if (resume) target = {...target,...saved};
         const base = API + '/library/books/' + encodeURIComponent(target.id);
@@ -192,7 +197,7 @@
         catch (error) {
           if(offline){toc={...offline.toc,offline:true};}
           else {
-            if (!resume || !version) throw error;
+            if (specified || !resume || !version) throw error;
             toc = await request(base + '/contents');
             target = {kind:'book',id:target.id};
           }
@@ -207,7 +212,9 @@
           offline && (target.offline||!navigator.onLine) ? offline.article :
             request(base + '/content' + (target.version_id ? '?' + new URLSearchParams({version:target.version_id}) : ''))
               .catch(error=>{if(offline&&!navigator.onLine)return offline.article;throw error;}),
-          request(API + '/reading/' + encodeURIComponent(target.id) + '/progress').catch(() => ({}))
+          LinguaAccount.user && navigator.onLine
+            ? request(API + '/reading/' + encodeURIComponent(target.id) + '/progress').catch(() => ({}))
+            : {}
         ]);
         if (resume && saved.version_id === data.version_id) target = {...target,...saved};
         else if (!specified && progress.current_paragraph_id) target = {...target,paragraph_id:progress.current_paragraph_id};

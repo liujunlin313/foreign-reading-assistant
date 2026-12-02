@@ -146,7 +146,7 @@
         const item=document.createElement('div');item.className='shelf-line';
         const open=document.createElement('button');open.className='study-button';
         open.textContent=row.kind==='book'?row.title+' · 第 '+(row.section+1)+' 节':row.title;
-        open.onclick=()=>{dialog.close();LinguaReader.open({...row.location,offline:true});};
+        open.onclick=()=>{dialog.close();LinguaReader.open({...row.location,offline:true}, {resumeDownload:true});};
         const remove=document.createElement('button');remove.className='soft';remove.textContent='移除下载';
         remove.onclick=async()=>{await operation('readwrite',s=>s.delete([owner(),row.kind,row.id,row.version,row.section]));show();};
         item.append(open,remove);list.append(item);
