@@ -1,0 +1,79 @@
+name: foreign-reader
+x-app: &app
+  image: foreign-reader-app:local
+  restart: unless-stopped
+  init: true
+services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: reader
+      POSTGRES_USER: reader
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Start with deploy/start.ps1 or supply a private DB_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reader -d reader"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  library:
+    <<: *app
+    working_dir: /opt/reader/library
+    command: ["python","-m","reader","serve","--host","0.0.0.0","--port","8765"]
+    environment:
+      PGHOST: db
+      PGDATABASE: reader
+      PGUSER: reader
+      PGPASSWORD: ${DB_PASSWORD}
+    volumes:
+      - originals:/opt/reader/library/data
+    depends_on:
+      db: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://localhost:8765/health',timeout=5).read()"]
+      interval: 20s
+      timeout: 8s
+      retries: 6
+  web:
+    <<: *app
+    build: .
+    command: ["sh","/opt/reader/deploy/serve.sh"]
+    environment:
+      DATABASE_URL: sqlite:////opt/reader/backend/data/linguaflow.db
+      LIBRARY_BASE_URL: http://library:8765
+      SMTP_HOST: ${APP_SMTP_HOST:-}
+      SMTP_FROM: ${APP_SMTP_FROM:-}
+      SMTP_PORT: ${APP_SMTP_PORT:-587}
+      SMTP_SECURITY: ${APP_SMTP_SECURITY:-starttls}
+      SMTP_USERNAME: ${APP_SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${APP_SMTP_PASSWORD:-}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+    volumes:
+      - learning:/opt/reader/backend/data
+    depends_on:
+      library: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD","python","-c","from urllib.request import urlopen; urlopen('http://localhost:8000/api/v1/system/health',timeout=3).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      READER_HOST: ${LAN_IP:-127.0.0.1}
+    ports:
+      - "${LAN_IP:-127.0.0.1}:${HTTP_PORT:-8780}:80"
+      - "${LAN_IP:-127.0.0.1}:${HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - tls:/data
+    depends_on:
+      web: {condition: service_healthy}
+volumes:
+  postgres:
+  originals:
+  learning:
+  tls:

@@ -31,6 +31,7 @@ def main():
             entry.add_argument("--offset", type=int, default=0)
             entry.add_argument("--limit", type=int, default=30)
     serve = commands.add_parser("serve")
+    serve.add_argument("--host", default="127.0.0.1")
     serve.add_argument("--port", type=int, default=8765)
     args = parser.parse_args()
 
@@ -62,7 +63,7 @@ def main():
                 case "serve":
                     from .http_api import serve
                     conn.close()
-                    serve(args.port)
+                    serve(args.port, args.host)
     except (ValueError, SourceError, OSError, psycopg.Error) as error:
         print(f"Reader: {error}", file=sys.stderr)
         return 1

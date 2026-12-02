@@ -12,7 +12,7 @@ from . import db, service
 from .gutenberg import Gutenberg, SourceError
 
 
-def serve(port):
+def serve(port, host="127.0.0.1"):
     source = Gutenberg(db.CATALOG)
 
     class Handler(BaseHTTPRequestHandler):
@@ -103,6 +103,6 @@ def serve(port):
             except psycopg.Error:
                 self.reply(503, {"error": "Database unavailable"})
 
-    with ThreadingHTTPServer(("127.0.0.1", port), Handler) as server:
-        print(f"Reader API listening on http://127.0.0.1:{port}", flush=True)
+    with ThreadingHTTPServer((host, port), Handler) as server:
+        print(f"Reader API listening on http://{host}:{port}", flush=True)
         server.serve_forever()

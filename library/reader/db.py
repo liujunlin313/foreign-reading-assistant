@@ -35,8 +35,10 @@ def connect():
                 if sep and key.strip() == "READER_DATABASE_URL":
                     url = value.strip().strip('"').strip("'")
                     break
-    if not url:
-        raise ValueError("Set READER_DATABASE_URL in .env or in the environment")
+    if not url and os.environ.get("PGHOST"):
+        url = ""  # Let libpq read PGHOST, PGUSER, PGPASSWORD and PGDATABASE.
+    if url is None:
+        raise ValueError("Set READER_DATABASE_URL or configure libpq with PGHOST")
     return psycopg.connect(url, row_factory=dict_row, connect_timeout=5, autocommit=True)
 
 
