@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const endpoint = "/api/v1/learning/";
-  const prefix = "linguaflow:reading-event:";
+  const eventPrefix = () => LinguaAccount.key("reading-event.");
   const unsaved = new Map();
   let flushing = null, location = null, since = 0, lastAction = 0;
 
@@ -26,6 +26,7 @@
   const duration = seconds => seconds < 60 ? seconds + " 秒" : Math.round(seconds/60) + " 分钟";
 
   function enqueue(payload) {
+    const prefix=eventPrefix(); if(!prefix)return;
     const key = prefix + payload.event_id;
     unsaved.set(key, payload);
     try { localStorage.setItem(key, JSON.stringify(payload)); } catch { /* in-memory queue still uploads */ }
@@ -37,6 +38,7 @@
     return flushing;
   }
   async function upload() {
+    const prefix=eventPrefix();if(!prefix)return;
     try {
       try {
         for (let i=0; i<localStorage.length; ++i) {
@@ -45,7 +47,7 @@
         }
       } catch { /* storage may be unavailable in private mode */ }
       for (const [key,payload] of unsaved) {
-        const response = await fetch(endpoint+"events",{method:"POST",headers:{"Content-Type":"application/json"},
+        const response = await fetch(endpoint+"events",{method:"POST",headers:{"Content-Type":"application/json","X-Lingua-User":LinguaAccount.user.id},
           body:JSON.stringify(payload),keepalive:true});
         if (!response.ok && response.status !== 404 && response.status !== 422) break;
         unsaved.delete(key);
@@ -165,5 +167,5 @@
       select(chosen);
     } catch(error) {if(run===sequence)status.textContent=error.message;}
   }
-  void flush();
+  LinguaAccount.ready.then(flush);
 })();

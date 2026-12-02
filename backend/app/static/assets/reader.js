@@ -14,14 +14,14 @@
   let previousFocus;
   let saveTimer;
   const pendingSaves = new Map();
-  const storeKey = target => 'lingua.bookmark.' + target.kind + '.' + target.id;
+  const storeKey = target => LinguaAccount.key('bookmark.' + target.kind + '.' + target.id);
 
   function recall(key) {
     try { return JSON.parse(localStorage.getItem(key)); } catch { return null; }
   }
 
   function remember(key, value) {
-    try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* Private sessions may disable storage. */ }
+    try { if(key)localStorage.setItem(key, JSON.stringify(value)); } catch { /* Private sessions may disable storage. */ }
   }
 
   function bookmark() {
@@ -33,7 +33,9 @@
   function saveToServer() {
     clearTimeout(saveTimer);
     const mark = bookmark();
-    if (mark?.kind !== 'article') return;
+    if (!mark || !LinguaAccount.user) return;
+    LinguaBookmarks.stage(mark);
+    if (mark.kind !== 'article') return;
     const elapsed = Math.floor((Date.now() - reading.started) / 1000);
     const payload = {
       current_paragraph_id: mark.paragraph_id, scroll_offset: area.scrollTop,
@@ -111,6 +113,7 @@
 
   function display(state, rows, target) {
     reading = state;
+    byId('shareReading').hidden = false;
     area.replaceChildren(...rows.map(row => {
       const el = document.createElement('p');
       el.lang = 'en';
@@ -127,7 +130,7 @@
     bookmark();
     area.onscroll = () => {
       bookmark();
-      if (reading?.kind === 'article') {
+      if (reading) {
         clearTimeout(saveTimer);
         saveTimer = setTimeout(saveToServer, 700);
       }
@@ -161,7 +164,7 @@
   async function open(target) {
     const serial = ++requestId;
     try {
-      const saved = recall(storeKey(target));
+      const saved = await LinguaBookmarks.resolve(target) || recall(storeKey(target));
       const specified = target.version_id || target.paragraph_id || target.section != null || target.block_no != null;
       const resume = !specified && saved;
       if (target.kind === 'book') {
@@ -246,6 +249,7 @@
     show('回答 · 放大阅读');
     chapterBar.hidden = true;
     byId('saveWordBtn').style.display = 'none';
+    byId('shareReading').hidden = true;
     area.replaceChildren(el.querySelector('.markdown-body').cloneNode(true));
     area.scrollTop = 0;
   }
