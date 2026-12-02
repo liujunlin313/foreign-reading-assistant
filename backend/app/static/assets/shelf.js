@@ -48,6 +48,7 @@
       form.hidden=true;filter.value='';await refresh();status.textContent='已保存到主题书架。';}
     catch(error){status.textContent=error.message;}
   };
+  window.LinguaShelf = {save: show};
   filter.onchange=render;
   document.getElementById('openSavedShelf').onclick=()=>show(null);
   document.getElementById('saveMaterial').onclick=()=>{const loc=LinguaReader.location();if(loc)show(loc);};
