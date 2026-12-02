@@ -7,6 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from app.api.insights import router as insights_router
 from app.api.context_ai import router as context_ai_router
 from app.api.editions import router as editions_router
+from app.api.shelf import router as shelf_router
 from app.api.library import router as library_router
 from fastapi.responses import HTMLResponse, FileResponse
 from pathlib import Path
@@ -35,6 +36,7 @@ app.include_router(accounts_router, prefix="/api/v1")
 app.include_router(insights_router, prefix="/api/v1")
 app.include_router(context_ai_router, prefix="/api/v1")
 app.include_router(editions_router, prefix="/api/v1")
+app.include_router(shelf_router, prefix="/api/v1")
 app.include_router(library_router, prefix="/api/v1")
 app.include_router(router, prefix="/api/v1")
 app.include_router(periodicals_router, prefix="/api/v1")

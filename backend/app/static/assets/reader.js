@@ -85,7 +85,7 @@
     if (!reading) return null;
     const p = visibleParagraph();
     return {
-      kind: reading.kind, id: reading.id, title: reading.title, version_id: reading.version_id,
+      kind: reading.kind, id: reading.id, title: reading.title, version_id: reading.version_id, language:reading.language||'en',
       section: reading.section ?? 0, block_no: Number(p?.dataset.blockNo ?? reading.offset ?? 0),
       paragraph_id: p?.dataset.paragraphId ?? null
     };
@@ -113,10 +113,14 @@
 
   function display(state, rows, target) {
     reading = state;
+    const language=state.language || 'en';
+    area.lang=language;
+    area.dir=/^(ar|fa|he|ur)(-|$)/i.test(language)?'rtl':'auto';
+    byId('readerTitle').dir='auto';byId('saveMaterial').hidden=false;
     byId('shareReading').hidden = false;byId('downloadChapter').hidden=false;
     area.replaceChildren(...rows.map(row => {
       const el = document.createElement('p');
-      el.lang = 'en';
+      el.lang = language;el.dir='auto';
       el.dataset.blockNo = row.index;
       if (row.id) el.dataset.paragraphId = row.id;
       el.textContent = row.text;
@@ -165,7 +169,7 @@
     const chapterIndex = toc.sections.indexOf(entry);
     byId('previousPage').disabled = !offset && chapterIndex === 0;
     byId('nextPage').disabled = data.next_offset == null && chapterIndex === toc.sections.length - 1;
-    const state = {kind:'book', id:toc.book.id, title:toc.book.title, version_id:toc.version_id,
+    const state = {kind:'book', id:toc.book.id, title:toc.book.title, language:toc.book.language||'en', version_id:toc.version_id,
       toc, chapterIndex, section:entry.section_no, offset, nextOffset:data.next_offset};
     display(state, data.blocks.map(b => ({index:b.block_no,text:b.body})), {block_no:anchor});
     byId('progressLabel').textContent = '本节第 ' + (offset + 1) + '–' + (offset + data.blocks.length) + ' 段 / ' + entry.block_count + ' 段';
@@ -227,7 +231,7 @@
         currentArticleContent = data;
         selected = {id:data.article_id, title:data.title};
         byId('selected').textContent = '当前文章：' + data.title;
-        const state = {kind:'article', id:data.article_id, version_id:data.version_id, title:data.title, started:Date.now(), seconds:progress.total_reading_seconds || 0};
+        const state = {kind:'article', id:data.article_id, version_id:data.version_id, title:data.title, language:data.language||target.language||'en', started:Date.now(), seconds:progress.total_reading_seconds || 0};
         display(state, data.paragraphs.map(p => ({index:p.paragraph_index, id:p.id, text:p.content})), target);
       }
       return serial === requestId ? location() : null;
@@ -267,6 +271,7 @@
     show('回答 · 放大阅读');
     chapterBar.hidden = true;
     byId('saveWordBtn').style.display = 'none';
+    byId('saveMaterial').hidden=true;area.lang='zh-CN';area.dir='auto';
     byId('shareReading').hidden = true;byId('downloadChapter').hidden=true;
     area.replaceChildren(el.querySelector('.markdown-body').cloneNode(true));
     area.scrollTop = 0;

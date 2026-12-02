@@ -1,5 +1,5 @@
-const CACHE='lingua-public-reader-v3';
-const FILES=['/', '/assets/reader.css','/assets/learning.css','/assets/account.js','/assets/bookmarks.js','/assets/reader.js','/assets/discovery.js','/assets/activity.js','/assets/wordbook.js','/assets/offline.js','/assets/review.js'];
+const CACHE='lingua-public-reader-v4';
+const FILES=['/', '/assets/reader.css','/assets/learning.css','/assets/account.js','/assets/bookmarks.js','/assets/reader.js','/assets/discovery.js','/assets/activity.js','/assets/wordbook.js','/assets/offline.js','/assets/review.js','/assets/shelf.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   for(const name of await caches.keys()) if(name.startsWith('lingua-public-reader-')&&name!==CACHE)await caches.delete(name);

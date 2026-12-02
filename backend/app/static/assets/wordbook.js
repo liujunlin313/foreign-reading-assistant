@@ -88,16 +88,16 @@
     prefix.setEnd(range.startContainer, range.startOffset);
     const raw = range.toString();
     const term = raw.trim();
-    if (!/^[A-Za-z]+(?:[ ’'-][A-Za-z]+)*$/.test(term) || term.length > 100) return null;
+    if (!/^[\p{L}\p{M}]+(?:[ ’'-][\p{L}\p{M}]+)*$/u.test(term) || term.length > 100) return null;
     const start = Array.from(prefix.toString() + raw.slice(0, raw.indexOf(term))).length;
     return {kind:loc.kind, id:String(loc.id), version_id:loc.version_id, title:loc.title,
-      section:Number(loc.section ?? 0), block_no:Number(block.dataset.blockNo), paragraph_id:block.dataset.paragraphId || null,
+      language:loc.language||'en',section:Number(loc.section ?? 0), block_no:Number(block.dataset.blockNo), paragraph_id:block.dataset.paragraphId || null,
       start, end:start+Array.from(term).length, term, text:block.textContent};
   }
   async function showLookup(force) {
     const word = getSelectionData();
     if (!word) {
-      if (force && !active) document.querySelector("#readerStatus").textContent = "请先在正文中划选英文单词或短语。";
+      if (force && !active) document.querySelector("#readerStatus").textContent = "请先在正文中划选一个单词或短语。";
       return;
     }
     if (active && ["id","version_id","section","block_no","start","end"].every(k => active[k] === word[k])) return;
@@ -107,7 +107,7 @@
     gloss.textContent = "正在查词…"; credit.replaceChildren(); other.replaceChildren();
     save.textContent = "加入生词本"; save.disabled = false; card.hidden = false;
     try {
-      const entry = await json("/dictionary?"+new URLSearchParams({term:word.term}));
+      const entry = await json("/dictionary?"+new URLSearchParams({term:word.term,language:word.language}));
       if (requestId !== selectionRequest) return;
       word.definition = entry.definition || null;
       gloss.textContent = entry.definition || "词典暂未收录这个词，可先收藏原句。";

@@ -44,7 +44,9 @@
     if(!t||!account.user)return;
     const saved=state(t);
     if(JSON.stringify(saved.location)!==JSON.stringify(t)){
-      saved.location=t;saved.pending={base_revision:saved.revision,event_id:uuid(),location:{...t,id:String(t.id)}};
+      saved.location=t;
+      const {kind,id,version_id,title,section,block_no,paragraph_id}=t;
+      saved.pending={base_revision:saved.revision,event_id:uuid(),location:{kind,id:String(id),version_id,title,section,block_no,paragraph_id}};
       write(t,saved);
     }
     if(saved.conflict){showConflict(t);return;}

@@ -4,13 +4,32 @@
   const onlineButton = get('onlineSearch');
   let revision = 0;
   let query = '';
+  const languages=get('editionLanguage'),sources=get('editionSource');
+  let catalogue=null;
+  function updateSources(){
+    const options=(catalogue?.sources||[]).filter(s=>!s.languages || s.languages.includes(languages.value));
+    if(options.length)sources.replaceChildren(...options.map(s=>new Option(s.name,s.id)));
+  }
+  async function editions(){
+    try{
+      catalogue=await request(API+'/editions/languages');
+      languages.replaceChildren(...catalogue.languages.map(l=>new Option(l.name,l.code)));
+      languages.value='en';updateSources();
+    }catch{ /* The English journal remains available through its original catalogue. */ }
+  }
+  function resetResults(){
+    revision++;get('localHits').replaceChildren();get('onlineHits').replaceChildren();
+    get('onlineStatus').textContent='';get('localStatus').textContent='';onlineButton.hidden=true;
+  }
+  languages.onchange=()=>{updateSources();resetResults();};sources.onchange=resetResults;
+  void editions();
 
   function row(title, detail) {
     const card = document.createElement('div');
     card.className = 'find-hit';
     const text = document.createElement('div');
     const heading = document.createElement('strong');
-    heading.textContent = title;
+    heading.textContent = title;heading.dir='auto';
     const meta = document.createElement('p');
     meta.textContent = detail || '';
     text.append(heading, meta);
@@ -42,12 +61,13 @@
     get('onlineHits').replaceChildren();
     get('onlineStatus').textContent = '正在查询在线刊源…';
     try {
-      const data = await request(API + '/periodicals/search?' + new URLSearchParams({q:query}));
+      const params=new URLSearchParams({q:query,language:languages.value,source:sources.value});
+      const data = await request(API + (catalogue?'/editions/search?':'/periodicals/search?') + params);
       if (serial !== revision) return;
       const hits = data.items || [];
-      get('onlineStatus').textContent = hits.length ? '在线刊源 · ' + hits.length + ' 个结果' : '在线刊源也没有找到该主题，请尝试其他英文关键词。';
+      get('onlineStatus').textContent = hits.length ? '在线刊源 · ' + hits.length + ' 个结果' : '在线刊源也没有找到该主题，请尝试该语种的其他关键词。';
       for (const item of hits) {
-        const card = row(item.title, [item.source,item.author,item.published_at?.slice(0,10)].filter(Boolean).join(' · '));
+        const card = row(item.title, [item.source_name||item.source,item.author,item.published_at?.slice(0,10)].filter(Boolean).join(' · '));
         const link = sourceLink(item.url);
         if (link) card.firstElementChild.append(link);
         const btn = action('获取并阅读', () => acquire(item,btn,status,serial));
@@ -71,11 +91,11 @@
     btn.disabled = true;
     status.textContent = '正在获取正文并入库…';
     try {
-      const saved = await request(API + '/periodicals/acquire', {method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({id:item.id,prefer_local:true})});
+      const saved = await request(API + (catalogue?'/editions/acquire':'/periodicals/acquire'), {method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({id:item.id,prefer_local:true,source:item.source||sources.value,language:item.language||languages.value})});
       if (!saved.article_id) throw Error(saved.message || '刊源未返回可读正文');
       if (serial !== revision) return;
-      const target = {kind:'article',id:saved.article_id,source_url:item.url,source_name:item.source};
+      const target = {kind:'article',id:saved.article_id,source_url:item.url,source_name:item.source_name||item.source,language:item.language||languages.value};
       status.textContent = saved.status === 'local' ? '已打开本机保存的版本' : saved.status === 'duplicate' ? '本机已有此版本' : saved.status === 'updated' ? '已保存更新版本' : '已存入本机文章库';
       btn.textContent = '打开文章';
       btn.onclick = () => LinguaReader.open(target);
@@ -100,7 +120,7 @@
     onlineButton.hidden = true;
     onlineButton.textContent = '查询在线刊源';
     try {
-      const found = await request(API + '/articles/search?' + new URLSearchParams({q:query,limit:8}));
+      const found = await request(API + '/articles/search?' + new URLSearchParams({q:query,language:languages.value,limit:8}));
       if (serial !== revision) return;
       const articles = found.articles || [];
       get('localStatus').textContent = articles.length ? '本机文章库 · ' + articles.length + ' 个结果' : '本机没有找到匹配文章。';
