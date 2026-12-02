@@ -82,3 +82,22 @@ def test_readers_cannot_use_another_readers_material_or_agent_task(account_app, 
         assert second.get("/api/v1/agent/tasks/owner-task").status_code == 404
         assert second.get("/api/v1/users/me",headers={"X-Lingua-User":owner["id"]}).status_code == 409
         assert first.get("/api/v1/users/me").json()["id"] != stranger["id"]
+
+
+def test_shared_anchors_replay_and_different_devices_conflict(account_app):
+    from uuid import uuid4
+    endpoint = "/api/v1/sync/bookmarks/book/2600"
+    base = {"kind":"book","id":"2600","version_id":"edition1","section":38,"block_no":4,"title":"War and Peace"}
+    with TestClient(account_app) as a, TestClient(account_app) as b, TestClient(account_app) as other:
+        assert signup(a, "reader1").is_success
+        assert signup(other, "reader2").is_success
+        assert b.post("/api/v1/auth/login", json={"username":"reader1","password":"private-password1"}).is_success
+        initial = {"base_revision":0,"location":base,"event_id":str(uuid4())}
+        assert a.put(endpoint,json=initial).json()["revision"] == 1
+        assert b.get(endpoint).json()["location"]["block_no"] == 4
+        second = {"base_revision":1,"location":{**base,"block_no":8},"event_id":str(uuid4())}
+        assert b.put(endpoint,json=second).json()["revision"] == 2
+        assert a.put(endpoint,json=initial).json()["location"]["block_no"] == 8
+        stale = a.put(endpoint,json={**initial,"event_id":str(uuid4())})
+        assert stale.status_code == 409 and stale.json()["detail"]["revision"] == 2
+        assert other.get(endpoint).json() == {"revision":0,"location":None}
