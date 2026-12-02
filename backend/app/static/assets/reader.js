@@ -113,7 +113,7 @@
 
   function display(state, rows, target) {
     reading = state;
-    byId('shareReading').hidden = false;
+    byId('shareReading').hidden = false;byId('downloadChapter').hidden=false;
     area.replaceChildren(...rows.map(row => {
       const el = document.createElement('p');
       el.lang = 'en';
@@ -144,7 +144,17 @@
     const anchor = Math.max(0, Math.min(entry.block_count - 1, Number(block) || 0));
     const offset = Math.floor(anchor / PAGE) * PAGE;
     const params = new URLSearchParams({version:toc.version_id, section:entry.section_no, offset, limit:PAGE});
-    const data = await request(API + '/library/books/' + toc.book.id + '/read?' + params);
+    let data;
+    const savedTarget={kind:'book',id:toc.book.id,section:entry.section_no,version_id:toc.version_id};
+    async function localPage(){
+      const cached=await window.LinguaOffline?.cached(savedTarget);
+      if(!cached)throw Error('本章尚未下载，请联网打开');
+      const blocks=cached.blocks.slice(offset,offset+PAGE);
+      return {blocks,next_offset:offset+blocks.length<cached.blocks.length?offset+blocks.length:null};
+    }
+    if(toc.offline)data=await localPage();
+    else try{data=await request(API + '/library/books/' + toc.book.id + '/read?' + params);}
+    catch(error){if(navigator.onLine)throw error;data=await localPage();}
     if (serial !== requestId) return;
     if (!data.blocks.length) throw Error('所选位置没有正文，请重新选择章节');
     leave();
@@ -172,18 +182,26 @@
         const base = API + '/library/books/' + encodeURIComponent(target.id);
         const version = target.version_id ? '?' + new URLSearchParams({version:target.version_id}) : '';
         let toc;
-        try { toc = await request(base + '/contents' + version); }
+        const offline=target.version_id && await window.LinguaOffline?.cached(target);
+        try { toc = (offline && (target.offline || !navigator.onLine)) ? {...offline.toc,offline:true} : await request(base + '/contents' + version); }
         catch (error) {
-          if (!resume || !version) throw error;
-          toc = await request(base + '/contents');
-          target = {kind:'book',id:target.id};
+          if(offline){toc={...offline.toc,offline:true};}
+          else {
+            if (!resume || !version) throw error;
+            toc = await request(base + '/contents');
+            target = {kind:'book',id:target.id};
+          }
         }
         if (serial !== requestId) return;
         await readPage(toc, target.section, target.block_no, serial);
       } else {
         const base = API + '/articles/' + encodeURIComponent(target.id);
+        if(resume) target={...target,...saved};
+        const offline=target.version_id && await window.LinguaOffline?.cached(target);
         const [data, progress] = await Promise.all([
-          request(base + '/content' + (target.version_id ? '?' + new URLSearchParams({version:target.version_id}) : '')),
+          offline && (target.offline||!navigator.onLine) ? offline.article :
+            request(base + '/content' + (target.version_id ? '?' + new URLSearchParams({version:target.version_id}) : ''))
+              .catch(error=>{if(offline&&!navigator.onLine)return offline.article;throw error;}),
           request(API + '/reading/' + encodeURIComponent(target.id) + '/progress').catch(() => ({}))
         ]);
         if (resume && saved.version_id === data.version_id) target = {...target,...saved};
@@ -249,7 +267,7 @@
     show('回答 · 放大阅读');
     chapterBar.hidden = true;
     byId('saveWordBtn').style.display = 'none';
-    byId('shareReading').hidden = true;
+    byId('shareReading').hidden = true;byId('downloadChapter').hidden=true;
     area.replaceChildren(el.querySelector('.markdown-body').cloneNode(true));
     area.scrollTop = 0;
   }
@@ -307,6 +325,10 @@
   byId('nextPage').onclick = () => turn(1);
   chapters.onchange = () => navigate(Number(chapters.value), 0);
   byId('readerLeading').onchange = event => setStyle({leading:Number(event.target.value)});
+  const night=byId('nightReader');
+  function nightMode(value){modal.classList.toggle('night-reading',value);night.setAttribute('aria-pressed',String(value));}
+  nightMode(recall('lingua.night')===true);
+  night.onclick=()=>{const enabled=!modal.classList.contains('night-reading');nightMode(enabled);remember('lingua.night',enabled);};
   window.addEventListener('pagehide',saveToServer);
   window.LinguaReader = {open, location, close, answer, setStyle};
   setStyle();

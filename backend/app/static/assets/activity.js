@@ -69,7 +69,7 @@
     const seconds=since ? Math.min(60,Math.max(0,Math.floor((end-since)/1000))) : 0;
     const anchor=snapshot(location);
     if (anchor && (seconds || completed)) {
-      enqueue({event_id:crypto.randomUUID(), ended_at:timestamp(new Date(completed && !seconds ? now : end)),
+      enqueue({event_id:LinguaBookmarks.uuid(), ended_at:timestamp(new Date(completed && !seconds ? now : end)),
         seconds, completed, location:anchor});
     }
     if (since) since = end < now ? 0 : end - ((end-since)%1000);

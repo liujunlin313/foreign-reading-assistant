@@ -8,7 +8,7 @@ from app.api.insights import router as insights_router
 from app.api.context_ai import router as context_ai_router
 from app.api.editions import router as editions_router
 from app.api.library import router as library_router
-from fastapi.responses import HTMLResponse
+from fastapi.responses import HTMLResponse, FileResponse
 from pathlib import Path
 from app.core.config import settings
 from app.core.database import init_db
@@ -46,3 +46,9 @@ def home():
     """Serve the responsive LinguaFlow reading workspace."""
     page = Path(__file__).parent / "static" / "index.html"
     return HTMLResponse(page.read_text(encoding="utf-8"))
+
+
+@app.get("/reader-sw.js", include_in_schema=False)
+def reader_worker():
+    return FileResponse(Path(__file__).parent / "static/assets/reader-sw.js",
+                        media_type="text/javascript", headers={"Cache-Control":"no-cache"})

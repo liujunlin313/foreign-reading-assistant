@@ -60,11 +60,12 @@
   function show(){panel(user?'manage':'login');if(!dialog.open)dialog.showModal();}
   button.onclick=show;
   document.getElementById('accountClose').onclick=()=>dialog.close();
-  function clearAccount(id){
+  async function clearAccount(id){
     if(!id)return;
     const prefix='lingua.user.'+id+'.';
     for(const k of Object.keys(localStorage)) if(k.startsWith(prefix)) localStorage.removeItem(k);
     sessionStorage.removeItem('lingua.session');
+    await window.LinguaOffline?.clearUser(id);
   }
   async function call(path,payload){
     const response=await fetch(API+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -77,7 +78,7 @@
     try{
       window.LinguaReader?.close();
       await call('/auth/logout',{});
-      clearAccount(id);
+      await clearAccount(id);
       localStorage.setItem('lingua.actor','');
       location.reload();
     }catch(error){state.textContent=error.message;}
@@ -109,12 +110,13 @@
       const response=await fetch(API+'/auth/me',{cache:'no-store'});
       if(!response.ok)throw Error('无法核实账号');
       const me=await response.json();user=me.user;smtp=me.email_delivery_configured;
-      if(last&&last!==user?.id)clearAccount(last);
-      if(user)sessionStorage.setItem('lingua.session',JSON.stringify(user));
+      if(last&&last!==user?.id)await clearAccount(last);
+      if(user){sessionStorage.setItem('lingua.session',JSON.stringify(user));
+        save('lingua.user.'+user.id+'.offline-auth',{user,until:Date.now()+86400000});}
       localStorage.setItem('lingua.actor',user?.id||'');
     }catch{
-      const cached=JSON.parse(sessionStorage.getItem('lingua.session')||'null');
-      if(cached?.id===last)user=cached;
+      const offline=last&&read('lingua.user.'+last+'.offline-auth');
+      if(offline?.until>Date.now() && offline.user?.id===last)user=offline.user;
     }
     button.textContent=user?user.username+' · 账号':'登录 / 注册';
     document.dispatchEvent(new CustomEvent('lingua:identity',{detail:user}));

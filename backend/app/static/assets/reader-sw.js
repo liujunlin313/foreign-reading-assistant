@@ -1,0 +1,21 @@
+const CACHE='lingua-public-reader-v3';
+const FILES=['/', '/assets/reader.css','/assets/learning.css','/assets/account.js','/assets/bookmarks.js','/assets/reader.js','/assets/discovery.js','/assets/activity.js','/assets/wordbook.js','/assets/offline.js','/assets/review.js'];
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+  for(const name of await caches.keys()) if(name.startsWith('lingua-public-reader-')&&name!==CACHE)await caches.delete(name);
+  await self.clients.claim();
+})()));
+self.addEventListener('fetch',event=>{
+  const url=new URL(event.request.url);
+  if(event.request.method!=='GET'||url.origin!==self.location.origin||!FILES.includes(url.pathname))return;
+  event.respondWith((async()=>{
+    const cache=await caches.open(CACHE);
+    try {
+      const fresh=await fetch(event.request);
+      if(fresh.ok)await cache.put(url.pathname,fresh.clone());
+      return fresh;
+    } catch(error){
+      return (await cache.match(url.pathname)) || Response.error();
+    }
+  })());
+});
