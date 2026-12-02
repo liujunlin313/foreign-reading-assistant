@@ -106,7 +106,7 @@ async def upload_article(request: Request, title: str | None = None, filename: s
 
 
 @router.get("/articles/search")
-def search_articles(q: str, source_name: str | None = None, difficulty_min: int | None = None, difficulty_max: int | None = None, limit: int = 20, db: Session = Depends(get_db)):
+def search_articles(q: str, source_name: str | None = None, difficulty_min: int | None = None, difficulty_max: int | None = None, limit: int = 20, db: Session = Depends(get_db), language: str | None = None):
     ensure_user(db)
     query = q.strip()
     if not query or len(query) > 200 or not 1 <= limit <= 100:
@@ -128,11 +128,12 @@ def search_articles(q: str, source_name: str | None = None, difficulty_min: int 
         Article.user_id == current_user_id(), Article.status == "ready", Article.is_archived.is_(False),
         or_(Article.id.in_(snippets.keys()), Article.title.icontains(query, autoescape=True)),
     )
+    if language: stmt = stmt.where(Article.language == language)
     if source_name: stmt = stmt.where(Article.source_name == source_name)
     if difficulty_min is not None: stmt = stmt.where(Article.difficulty_level >= difficulty_min)
     if difficulty_max is not None: stmt = stmt.where(Article.difficulty_level <= difficulty_max)
     articles = db.scalars(stmt.order_by(Article.title, Article.id).limit(limit)).all()
-    return {"articles": [{"id": a.id, "title": a.title, "source_name": a.source_name, "source_url": a.source_url,
+    return {"articles": [{"id": a.id, "title": a.title, "language": a.language, "source_name": a.source_name, "source_url": a.source_url,
                           "difficulty_level": a.difficulty_level, "paragraphs": snippets.get(a.id, [])}
                          for a in articles], "total": len(articles)}
 
@@ -152,7 +153,8 @@ def article_content(article_id: str, db: Session = Depends(get_db), version: str
                                            "char_start": s.char_start, "char_end": s.char_end}
                                           for s in db.scalars(select(Sentence).where(Sentence.paragraph_id == p.id).order_by(Sentence.sentence_index)).all()]}
                            for p in paras],
-            "word_count": version.word_count}
+            "word_count": version.word_count, "language": article.language, "source_url": article.source_url,
+            "license_name": article.license_name, "author": article.author}
 
 
 class ReadingProgressPayload(__import__("pydantic").BaseModel):

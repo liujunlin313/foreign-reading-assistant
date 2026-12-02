@@ -8,6 +8,7 @@ class ArticleCreate(BaseModel):
     source_type: Literal["web", "upload", "builtin"] = "upload"
     source_url: str | None = None
     source_name: str | None = None
+    language: str = Field(default="en", max_length=12)
     author: str | None = None
     category: str | None = None
     copyright_status: str = "unknown"
@@ -16,6 +17,7 @@ class ArticleRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: str
     title: str
+    language: str = Field(default="en", max_length=12)
     author: str | None = None
     source_url: str | None = None
     source_type: str
@@ -54,4 +56,8 @@ class ArticleContentRead(BaseModel):
     version_id: str
     title: str
     paragraphs: list[ParagraphRead]
+    language: str = "en"
+    source_url: str | None = None
+    license_name: str | None = None
+    author: str | None = None
     word_count: int

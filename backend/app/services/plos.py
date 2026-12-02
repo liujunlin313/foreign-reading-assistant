@@ -13,6 +13,7 @@ from lxml import etree
 
 BASE = "https://www.ebi.ac.uk/europepmc/webservices/rest"
 JOURNAL = "PLOS ONE"
+DEFAULT_JOURNAL = (JOURNAL, "1932-6203", "pone")
 PMC_ID = re.compile(r"PMC[1-9][0-9]{0,10}")
 XLINK = "http://www.w3.org/1999/xlink"
 _rate_lock = Lock()
@@ -56,18 +57,18 @@ def source_url(article_id: str) -> str:
     return f"https://europepmc.org/articles/{article_id}"
 
 
-def search(topic: str, limit: int) -> list[dict]:
+def search(topic: str, limit: int, journal=DEFAULT_JOURNAL) -> list[dict]:
     words = re.findall(r"[^\W_]+", topic, re.UNICODE)
-    if not words:
-        return []
     phrase = " ".join(words)
-    query = f'TITLE_ABS:"{phrase}" AND ISSN:1932-6203 AND OPEN_ACCESS:Y AND LANG:eng AND IN_EPMC:Y'
+    query = f"ISSN:{journal[1]} AND OPEN_ACCESS:Y AND LANG:eng AND IN_EPMC:Y"
+    if phrase:
+        query = f'TITLE_ABS:"{phrase}" AND ' + query
     params = urlencode({"query": query, "format": "json", "pageSize": limit,
                         "resultType": "lite"}, quote_via=quote)
     try:
         results = json.loads(_get("/search?" + params, 2_000_000))["resultList"]["result"]
         return [
-            {"id": item["pmcid"], "url": source_url(item["pmcid"]), "source": JOURNAL,
+            {"id": item["pmcid"], "url": source_url(item["pmcid"]), "source": journal[0],
              "title": _plain_title(item["title"]), "author": item.get("authorString", ""),
              "published_at": item.get("firstPublicationDate")}
             for item in results if PMC_ID.fullmatch(item.get("pmcid") or "")
@@ -97,7 +98,7 @@ def _publication_date(meta):
     return None
 
 
-def parse_article(data: bytes, article_id: str) -> dict:
+def parse_article(data: bytes, article_id: str, journal=DEFAULT_JOURNAL) -> dict:
     parser = etree.XMLParser(resolve_entities=False, load_dtd=False, no_network=True)
     try:
         root = etree.fromstring(data, parser=parser)
@@ -111,8 +112,8 @@ def parse_article(data: bytes, article_id: str) -> dict:
         ids.get("pmcid"), "PMC" + ids.get("pmc", "")
     }:
         raise SourceError("文章编号与请求不一致")
-    if not re.fullmatch(r"10\.1371/journal\.pone\.\d+", ids.get("doi", ""), re.I):
-        raise SourceError("该文献不属于 PLOS ONE")
+    if not re.fullmatch(rf"10\.1371/journal\.{journal[2]}\.\d+", ids.get("doi", ""), re.I):
+        raise SourceError("该文献不属于 " + journal[0])
     if root.get("{http://www.w3.org/XML/1998/namespace}lang", "en").split("-")[0] != "en":
         raise SourceError("此来源只接收英文全文")
     urls = meta.xpath("permissions/license/descendant-or-self::*/@xlink:href",
@@ -135,14 +136,14 @@ def parse_article(data: bytes, article_id: str) -> dict:
         if author:
             authors.append(author)
     return {"title": title[:500], "content": content, "author": ", ".join(authors),
-            "source_url": source_url(article_id), "source_name": JOURNAL,
+            "source_url": source_url(article_id), "source_name": journal[0],
             "source_type": "web", "category": "Science", "language": "en",
             "published_at": _publication_date(meta), "license_name": license_url,
             "copyright_status": "open_access"}
 
 
-def download(article_id: str) -> dict:
+def download(article_id: str, journal=DEFAULT_JOURNAL) -> dict:
     if not PMC_ID.fullmatch(article_id):
         raise SourceError("文章编号无效")
-    return parse_article(_get(f"/{article_id}/fullTextXML", 6 * 1024 * 1024), article_id)
+    return parse_article(_get(f"/{article_id}/fullTextXML", 6 * 1024 * 1024), article_id, journal)
 
