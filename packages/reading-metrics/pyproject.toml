@@ -7,6 +7,11 @@ name = "foreign-reading-metrics"
 version = "1.0.0"
 description = "Shared multilingual difficulty estimates and passage keywords"
 requires-python = ">=3.11"
+dependencies = ["Janome==0.5.0", "opencc-python-reimplemented==0.1.7"]
 
 [tool.setuptools]
+packages = ["reader_lexicon"]
 py-modules = ["reading_metrics", "reading_terms"]
+
+[tool.setuptools.package-data]
+reader_lexicon = ["data/*.gz", "data/manifest.json", "licenses/*"]

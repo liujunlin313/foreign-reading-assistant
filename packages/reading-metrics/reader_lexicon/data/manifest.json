@@ -1,0 +1,12 @@
+{
+  "entries": {
+    "en": 147306,
+    "ja": 91936,
+    "zh": 61525
+  },
+  "definitions": 117659,
+  "sha256": {
+    "wordnet.zip": "cbda5ea6eef7f36a97a43d4a75f85e07fccbb4f23657d27b4ccbc93e2646ab59",
+    "omw-1.4.zip": "3b941e664852f3297b6040236626065796a2aaf7d7f9eec8779a3beaa1096c2d"
+  }
+}
