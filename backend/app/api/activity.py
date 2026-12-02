@@ -14,6 +14,7 @@ from app.api.routes import ensure_user
 from app.core.config import settings
 from app.core.identity import current_user_id
 from app.core.database import get_db
+from app.services.catalog_access import can_read
 from app.models.entities import Article, ArticleVersion, StudyRecord
 
 router = APIRouter(tags=["learning"])
@@ -54,7 +55,7 @@ def log_reading(payload: ReadingInterval, db: Session = Depends(get_db)):
     if loc.kind == "article":
         article = db.get(Article, loc.id)
         version = db.get(ArticleVersion, loc.version_id)
-        if not article or article.user_id != current_user_id() or not version or version.article_id != article.id:
+        if not can_read(db, article, current_user_id()) or not version or version.article_id != article.id:
             raise HTTPException(404, "找不到对应的文章版本")
     end = payload.ended_at.replace(microsecond=0)
     metadata = {"local_end": end.isoformat(), "seconds": payload.seconds, "completed": payload.completed,

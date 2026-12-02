@@ -4,7 +4,9 @@ from sqlalchemy import select, text, or_
 from reading_terms import vocabulary_key
 from app.core.database import get_db
 from app.core.config import settings
-from app.core.identity import current_user_id
+from app.core.identity import active_user, current_user_id
+from app.models.catalog import PublicRevision
+from app.services.catalog_access import visible_articles, can_read
 from app.models.entities import User, Article, ArticleVersion, Paragraph, Sentence, Vocabulary, VocabularySource, AgentTask, ReadingProgress
 from app.models.entities import AIAnalysis
 from app.agent.deepseek import DeepSeekClient, DeepSeekError
@@ -43,7 +45,7 @@ def list_articles(q: str | None = None, title: str | None = None, category: str 
                   db: Session = Depends(get_db), difficulty_min: int | None = None,
                   difficulty_max: int | None = None):
     ensure_user(db)
-    stmt = select(Article).where(Article.user_id == current_user_id(), Article.status == "ready",
+    stmt = select(Article).where(visible_articles(current_user_id()), Article.status == "ready",
                                  Article.is_archived.is_(False))
     term = (title or q or "").strip()
     if term:
@@ -117,7 +119,7 @@ def search_articles(q: str, source_name: str | None = None, difficulty_min: int 
     rows = db.execute(text("""
         SELECT f.article_id, f.content FROM paragraph_fts AS f
         JOIN articles AS a ON a.current_version_id = f.version_id
-        WHERE paragraph_fts MATCH :phrase AND a.user_id = :user AND NOT a.is_archived
+        WHERE paragraph_fts MATCH :phrase AND (a.user_id = :user OR EXISTS (SELECT 1 FROM public_articles p WHERE p.article_id = a.id)) AND NOT a.is_archived
         ORDER BY bm25(paragraph_fts) LIMIT :cap
     """), {"phrase": phrase, "user": current_user_id(), "cap": limit * 10}).mappings().all()
     snippets = {}
@@ -126,7 +128,7 @@ def search_articles(q: str, source_name: str | None = None, difficulty_min: int 
         if len(hits) < 3:
             hits.append(row["content"])
     stmt = select(Article).where(
-        Article.user_id == current_user_id(), Article.status == "ready", Article.is_archived.is_(False),
+        visible_articles(current_user_id()), Article.status == "ready", Article.is_archived.is_(False),
         or_(Article.id.in_(snippets.keys()), Article.title.icontains(query, autoescape=True)),
     )
     if language: stmt = stmt.where(Article.language == language)
@@ -141,21 +143,24 @@ def search_articles(q: str, source_name: str | None = None, difficulty_min: int 
 
 @router.get("/articles/{article_id}/content", response_model=ArticleContentRead)
 def article_content(article_id: str, db: Session = Depends(get_db), version: str | None = None):
-    article = db.scalar(select(Article).where(Article.id == article_id, Article.user_id == current_user_id()))
+    article = db.scalar(select(Article).where(Article.id == article_id, visible_articles(active_user.get())))
     if not article: raise HTTPException(404, "文章不存在")
     version = db.get(ArticleVersion, version or article.current_version_id)
     if version is None or version.article_id != article.id:
         raise HTTPException(404, "未找到指定文章版本")
     paras = db.scalars(select(Paragraph).where(Paragraph.version_id == version.id).order_by(Paragraph.paragraph_index)).all()
-    return {"article_id": article.id, "version_id": version.id, "title": article.title,
+    snapshot = db.get(PublicRevision, version.id)
+    meta = snapshot.attribution if snapshot else {}
+    return {"article_id": article.id, "version_id": version.id, "title": meta.get("title", article.title),
             "paragraphs": [{"id": p.id, "paragraph_index": p.paragraph_index, "content": p.content,
                             "char_start": p.char_start, "char_end": p.char_end,
                             "sentences": [{"id": s.id, "sentence_index": s.sentence_index, "content": s.content,
                                            "char_start": s.char_start, "char_end": s.char_end}
                                           for s in db.scalars(select(Sentence).where(Sentence.paragraph_id == p.id).order_by(Sentence.sentence_index)).all()]}
                            for p in paras],
-            "word_count": version.word_count, "language": article.language, "source_url": article.source_url,
-            "license_name": article.license_name, "author": article.author}
+            "word_count": version.word_count, "language": article.language, "source_url": meta.get("source_url", article.source_url),
+            "license_name": meta.get("license_name", article.license_name), "author": meta.get("author", article.author),
+            "source_name": meta.get("source_name", article.source_name)}
 
 
 class ReadingProgressPayload(__import__("pydantic").BaseModel):
@@ -180,7 +185,7 @@ def get_progress(article_id: str, db: Session = Depends(get_db)):
 @router.put("/reading/{article_id}/progress")
 def put_progress(article_id: str, payload: ReadingProgressPayload, db: Session = Depends(get_db)):
     ensure_user(db)
-    article = db.scalar(select(Article).where(Article.id == article_id, Article.user_id == current_user_id()))
+    article = db.scalar(select(Article).where(Article.id == article_id, visible_articles(active_user.get())))
     if article is None:
         raise HTTPException(404, "文章不存在")
     version = db.get(ArticleVersion, article.current_version_id)
@@ -231,7 +236,7 @@ def verify_source(db, article_id=None, version_id=None, paragraph_id=None, sente
         article_id = edition.article_id
     if article_id:
         article = db.get(Article, article_id)
-        require(article and article.user_id == current_user_id())
+        require(can_read(db, article, current_user_id()))
 
 
 @router.post("/vocabulary", status_code=201)

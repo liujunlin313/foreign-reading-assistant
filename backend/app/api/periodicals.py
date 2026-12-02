@@ -16,6 +16,8 @@ from app.core.database import get_db
 from app.models.entities import Article, PeriodicalTask, User
 from app.services import plos
 from app.services.article_import import import_article
+from app.services.publication import publish
+from app.services.catalog_access import visible_articles
 
 router = APIRouter(tags=["periodicals"])
 
@@ -78,7 +80,10 @@ def _acquire(source_id, db):
         if owner.rowcount != 1:
             db.rollback()
             raise HTTPException(409, "本次获取已由新的尝试接替")
-        article, action = import_article(db, user_id, paper, commit=False)
+        if paper.get("author") and (paper.get("license_name") or "").startswith(("http://creativecommons.org/", "https://creativecommons.org/")):
+            article, action = publish(db, "plos-one", source_id, paper)
+        else:
+            article, action = import_article(db, user_id, paper, commit=False)
         db.execute(owned.values(status=action, article_id=article.id, attempt_token=None))
         db.commit()
     except (plos.SourceError, SQLAlchemyError, ValueError) as exc:
@@ -94,7 +99,7 @@ def _acquire(source_id, db):
 def acquire(selection: Selection, db: Session = Depends(get_db)):
     if selection.prefer_local:
         article_id = db.scalar(select(Article.id).where(
-            Article.user_id == current_user_id(), Article.source_url == plos.source_url(selection.id),
+            visible_articles(current_user_id()), Article.source_url == plos.source_url(selection.id),
             Article.source_name == plos.JOURNAL, Article.status == "ready", Article.is_archived.is_(False)))
         if article_id:
             return {"status": "local", "article_id": article_id, "task_id": selection.id}

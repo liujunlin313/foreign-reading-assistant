@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.library import library_get
 from app.core.identity import current_user_id
 from app.core.database import get_db
+from app.services.catalog_access import can_read, visible_articles
 from app.models.entities import Article, ArticleVersion, Paragraph, Vocabulary
 from reading_metrics import reading_difficulty
 from reading_terms import profile, vocabulary_key
@@ -21,7 +22,7 @@ _lock = Lock()
 
 def owned_edition(db, material, version):
     article = db.get(Article, material)
-    if article is None or article.user_id != current_user_id():
+    if not can_read(db, article, current_user_id()):
         raise HTTPException(404, "材料不存在")
     edition = db.get(ArticleVersion, version or article.current_version_id)
     if edition is None or edition.article_id != article.id:
@@ -91,7 +92,7 @@ def personalize(db, user, lang, level, version_id, keywords):
 def recommendations(target: int = Query(3, ge=1, le=5), language: str | None = None,
                     db: Session = Depends(get_db)):
     user = current_user_id()
-    query = select(Article).where(Article.user_id == user, Article.is_archived.is_(False),
+    query = select(Article).where(visible_articles(user), Article.is_archived.is_(False),
                                   Article.status == "ready", Article.current_version_id.is_not(None))
     if language:
         query = query.where(Article.language == language)

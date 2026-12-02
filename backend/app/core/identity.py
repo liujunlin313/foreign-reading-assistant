@@ -1,5 +1,6 @@
 """Resolve the session once and bind it to this request, including sync worker threads."""
 import hashlib
+import re
 import time
 from contextvars import ContextVar
 from urllib.parse import urlsplit
@@ -41,7 +42,9 @@ async def bind_identity(request: Request, db: Session = Depends(get_db)):
     expected = request.headers.get("X-Lingua-User")
     if expected and expected != user:
         raise HTTPException(409, "此标签页的登录身份已更改，请刷新")
-    public = (path.startswith("/api/v1/auth/") or path.startswith("/api/v1/library/")
+    public_read = request.method in {"GET", "HEAD"} and (path == "/api/v1/catalog" or path.startswith("/api/v1/catalog/")
+                  or re.fullmatch(r"/api/v1/articles/[^/]+/(?:content|translations)", path))
+    public = (public_read or path.startswith("/api/v1/auth/") or path.startswith("/api/v1/library/")
               or path in {"/api/v1/editions/languages", "/api/v1/editions/search", "/api/v1/system/health", "/api/v1/system/ai-health", "/api/v1/dictionary",
                           "/api/v1/periodicals/search"})
     if path.startswith("/api/v1/") and not public and not user:

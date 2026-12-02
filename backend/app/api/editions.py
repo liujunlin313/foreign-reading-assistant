@@ -8,6 +8,9 @@ from app.core.database import get_db
 from app.models.entities import Article, PeriodicalTask, User
 from app.services import debian_news, editions
 from app.services.article_import import import_article
+from app.services.publication import article_key, publish
+from app.services.catalog_access import can_read
+from app.models.catalog import PublicArticle
 from app.services.plos import SourceError
 
 router = APIRouter(prefix="/editions", tags=["editions"])
@@ -56,10 +59,13 @@ def acquire(selection: Selection, db: Session = Depends(get_db)):
         key, expected = f"gv:{selection.language}:{selection.id}", "Global Voices"
     else:
         key, expected = selection.id, editions.JOURNALS[selection.source][0]
+    public_id = article_key(selection.source, selection.language, selection.id)
+    if not selection.refresh and db.get(PublicArticle, public_id):
+        return {"article_id": public_id, "status": "local"}
     task = db.get(PeriodicalTask, (user.id, key))
     if not selection.refresh and task and task.article_id:
         article = db.get(Article, task.article_id)
-        if article and article.user_id == user.id and article.source_name == expected and article.language == selection.language:
+        if can_read(db, article, user.id) and article.source_name == expected and article.language == selection.language:
             return {"article_id": article.id, "status": "local"}
     try:
         paper = editions.download(selection.source, selection.language, selection.id, refresh=selection.refresh)
@@ -69,7 +75,10 @@ def acquire(selection: Selection, db: Session = Depends(get_db)):
         raise HTTPException(422, "刊源或文章编号无效") from exc
     # Serialize the identity check with publication, after the network request.
     db.execute(update(User).where(User.id == user.id).values(username=User.username))
-    article, status = import_article(db, user.id, paper, commit=False)
+    if selection.source == editions.GV:
+        article, status = import_article(db, user.id, paper, commit=False)
+    else:
+        article, status = publish(db, selection.source, selection.id, paper)
     task = db.get(PeriodicalTask, (user.id, key), populate_existing=True)
     if task is None:
         task = PeriodicalTask(user_id=user.id, source_id=key, attempts=0)

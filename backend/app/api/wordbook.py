@@ -16,6 +16,7 @@ from app.core.config import settings
 from app.core.identity import current_user_id
 from reading_terms import vocabulary_key
 from app.core.database import get_db
+from app.services.catalog_access import can_read
 from app.models.entities import Article, ArticleVersion, Paragraph, Sentence
 from app.models.entities import Vocabulary, VocabularyPassage, VocabularySource, uid
 
@@ -119,7 +120,7 @@ def save_passage(payload: Passage, db: Session = Depends(get_db)):
         paragraph = db.get(Paragraph, payload.paragraph_id) if payload.paragraph_id else None
         version = db.get(ArticleVersion, payload.version_id)
         article = db.get(Article, payload.id)
-        if (not article or article.user_id != current_user_id() or not version or version.article_id != article.id
+        if (not can_read(db, article, current_user_id()) or not version or version.article_id != article.id
                 or not paragraph or paragraph.version_id != version.id or paragraph.paragraph_index != payload.block_no):
             raise HTTPException(422, "所选位置与文章版本不匹配")
         text, title = paragraph.content, article.title
@@ -171,7 +172,7 @@ def sources(vocabulary_id: str, db: Session = Depends(get_db)):
                "start": p.start, "end": p.end, "context": p.context_text} for p in passages]
     for previous in row.sources:
         article = db.get(Article, previous.article_id)
-        if not article or article.user_id != current_user_id():
+        if not can_read(db, article, current_user_id()):
             continue
         sentence = db.get(Sentence, previous.sentence_id) if previous.sentence_id else None
         result.append({"kind": "article", "id": previous.article_id, "version_id": previous.version_id,

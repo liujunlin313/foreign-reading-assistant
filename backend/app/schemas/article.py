@@ -52,6 +52,7 @@ class ParagraphRead(BaseModel):
     sentences: list[SentenceRead] = []
 
 class ArticleContentRead(BaseModel):
+    source_name: str | None = None
     article_id: str
     version_id: str
     title: str

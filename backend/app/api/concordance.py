@@ -8,6 +8,7 @@ from app.api.library import library_get
 from app.core.config import settings
 from app.core.identity import current_user_id
 from app.core.database import get_db
+from app.services.catalog_access import can_read
 from app.models.entities import Article, ArticleVersion, Paragraph
 
 router = APIRouter(tags=["search"])
@@ -28,7 +29,7 @@ async def concordance(kind: Literal["book", "article"], id: str, term: str = Que
         return await library_get(f"/books/{id}/contexts", term=term, version=version, offset=offset, limit=limit)
 
     article = db.get(Article, id)
-    if article is None or article.user_id != current_user_id():
+    if not can_read(db, article, current_user_id()):
         raise HTTPException(404, "文章不存在")
     edition = db.get(ArticleVersion, version or article.current_version_id)
     if edition is None or edition.article_id != id:

@@ -9,12 +9,13 @@ from app.core.identity import current_user_id
 from app.models.entities import (Article, ArticleVersion, Paragraph, Sentence, Vocabulary, VocabularySource,
     ReadingProgress, AIAnalysis, KnowledgeNote, StudyRecord)
 from app.services.analysis import AnalysisService
+from app.services.catalog_access import visible_articles
 
 def build_services(db, deepseek=None):
     user_id=current_user_id()
     analyzer = AnalysisService(db, deepseek) if deepseek is not None else None
     def _article(article_id):
-        a=db.scalar(select(Article).where(Article.id==article_id, Article.user_id==user_id))
+        a=db.scalar(select(Article).where(Article.id==article_id, visible_articles(user_id)))
         if not a: raise ValueError('文章不存在或无权访问')
         return a
     def _version(article):
@@ -26,7 +27,7 @@ def build_services(db, deepseek=None):
         try:
             ids=[r[0] for r in db.execute(text("SELECT article_id FROM paragraph_fts WHERE paragraph_fts MATCH :q LIMIT :lim"), {'q':query,'lim':limit}).all()]
         except Exception: pass
-        stmt=select(Article).where(Article.user_id==user_id,Article.status=='ready',Article.is_archived.is_(False))
+        stmt=select(Article).where(visible_articles(user_id),Article.status=='ready',Article.is_archived.is_(False))
         if ids: stmt=stmt.where((Article.id.in_(ids)) | Article.title.ilike(f'%{query}%'))
         else: stmt=stmt.where(Article.title.ilike(f'%{query}%'))
         if category: stmt=stmt.where(Article.category==category)
@@ -41,7 +42,8 @@ def build_services(db, deepseek=None):
     def evaluate_difficulty(article_id):
         a = _article(article_id)
         level, detail = reading_difficulty(_version(a).plain_text, a.language)
-        a.difficulty_level=level; a.difficulty_detail=detail; db.commit()
+        if a.user_id == user_id:
+            a.difficulty_level=level; a.difficulty_detail=detail; db.commit()
         return {'article_id':a.id,'difficulty_level':level,'components':detail,'note':'项目内部启发式估算，不代表官方考试难度认证'}
     async def _analysis(kind,system_prompt,prompt,input_text,context=''):
         if deepseek is None: raise RuntimeError('DeepSeek 分析客户端未配置')
@@ -94,10 +96,10 @@ def build_services(db, deepseek=None):
         except Exception:
             rows=[]
         if not rows:
-            rows=db.execute(select(Paragraph.id.label('paragraph_id'),Article.id.label('article_id'),Paragraph.version_id,Paragraph.content).join(ArticleVersion,Paragraph.version_id==ArticleVersion.id).join(Article,Article.id==ArticleVersion.article_id).where(Article.user_id==user_id,Paragraph.content.ilike(f'%{query}%')).limit(limit)).mappings().all()
+            rows=db.execute(select(Paragraph.id.label('paragraph_id'),Article.id.label('article_id'),Paragraph.version_id,Paragraph.content).join(ArticleVersion,Paragraph.version_id==ArticleVersion.id).join(Article,Article.id==ArticleVersion.article_id).where(visible_articles(user_id),Paragraph.content.ilike(f'%{query}%')).limit(limit)).mappings().all()
         out=[]
         for r in rows:
-            a=db.scalar(select(Article).where(Article.id==r['article_id'],Article.user_id==user_id))
+            a=db.scalar(select(Article).where(Article.id==r['article_id'],visible_articles(user_id)))
             if a: out.append({'article_id':a.id,'title':a.title,'paragraph_id':r['paragraph_id'],'version_id':r['version_id'],'quote':r['content'][:700]})
         return {'results':out,'total':len(out)}
     def save_reading_progress(article_id,version_id,paragraph_id=None,reading_percent=0,analysis_percent=0):

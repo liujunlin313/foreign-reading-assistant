@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.activity import ReadingLocation
 from app.api.routes import verify_source
 from app.core.database import get_db
+from app.services.catalog_access import can_read
 from app.core.identity import current_user_id, digest
 from app.models.bookmarks import Bookmark, BookmarkReceipt
 from app.models.entities import Article, Paragraph, ReadingProgress
@@ -37,7 +38,7 @@ def bookmark(kind: Kind, material_id: str, db: Session = Depends(get_db)):
         if progress and progress.current_paragraph_id:
             article = db.get(Article, material_id)
             paragraph = db.get(Paragraph, progress.current_paragraph_id)
-            if article and article.user_id == user_id and paragraph and paragraph.version_id == progress.version_id:
+            if can_read(db, article, user_id) and paragraph and paragraph.version_id == progress.version_id:
                 return {"revision": 0, "location": {
                     "kind": kind, "id": material_id, "version_id": progress.version_id, "title": article.title,
                     "section": 0, "block_no": paragraph.paragraph_index, "paragraph_id": paragraph.id}}

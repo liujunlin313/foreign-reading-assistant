@@ -8,6 +8,7 @@ from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
+from app.services.catalog_access import can_read
 from app.core.identity import current_user_id
 from app.models.entities import Article
 from app.models.shelf import SavedMaterial
@@ -36,7 +37,7 @@ def save_material(kind: Literal["book", "article"], material_id: str, body: Shel
         raise HTTPException(422, "材料编号过长")
     if kind == "article":
         article = db.get(Article, material_id)
-        if not article or article.user_id != actor:
+        if not can_read(db, article, actor):
             raise HTTPException(404, "找不到这篇文章")
     elif not material_id.isascii() or not material_id.isdigit() or int(material_id) <= 0:
         raise HTTPException(422, "无效书号")
