@@ -1,6 +1,7 @@
 """Dependency-injected business tools. Unsupported tools fail closed, never fake success."""
 import hashlib, re, json
 from reading_metrics import reading_difficulty
+from reading_terms import vocabulary_key
 from datetime import datetime, timezone, timedelta
 from sqlalchemy import select, text
 from app.core.config import settings
@@ -69,7 +70,7 @@ def build_services(db, deepseek=None):
         if version_id != a.current_version_id and db.get(ArticleVersion,version_id) is None: raise ValueError('文章版本不存在')
         v=db.get(ArticleVersion,version_id)
         if v.article_id != article_id: raise ValueError('文章版本与文章 ID 不匹配')
-        normalized=term.strip().lower()
+        normalized=vocabulary_key(term, a.language)
         item=db.scalar(select(Vocabulary).where(Vocabulary.user_id==user_id,Vocabulary.normalized_term==normalized))
         if item is None: item=Vocabulary(user_id=user_id,term=term.strip(),normalized_term=normalized); db.add(item); db.flush()
         if sentence_id:
@@ -81,7 +82,10 @@ def build_services(db, deepseek=None):
         db.add(source); db.add(StudyRecord(user_id=user_id,article_id=article_id,event_type='vocabulary_added',reference_id=item.id,metadata_json={'term':term}))
         db.commit(); return {'vocabulary_id':item.id,'term':item.term,'source_id':source.id,'persisted':True}
     def get_vocabulary(term):
-        rows=db.scalars(select(Vocabulary).where(Vocabulary.user_id==user_id,Vocabulary.normalized_term==term.strip().lower())).all()
+        key = vocabulary_key(term)
+        # A query without a language can return distinct entries with the same spelling.
+        rows = db.scalars(select(Vocabulary).where(Vocabulary.user_id == user_id,
+            (Vocabulary.normalized_term == key) | Vocabulary.normalized_term.endswith(":" + key, autoescape=True))).all()
         return {'items':[{'id':x.id,'term':x.term,'mastery_level':x.mastery_level,'status':x.status} for x in rows]}
     def search_knowledge(query,limit=8):
         # FTS5 query is parameterized. Fall back to LIKE only if FTS query syntax is invalid.

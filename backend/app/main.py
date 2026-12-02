@@ -4,7 +4,7 @@ from app.api.bookmarks import router as bookmarks_router
 from app.api.accounts import router as accounts_router
 from app.core.identity import bind_identity
 from fastapi.staticfiles import StaticFiles
-from app.api.insights import router as insights_router
+from app.api.insights import recommendations_router, router as insights_router
 from app.api.context_ai import router as context_ai_router
 from app.api.editions import router as editions_router
 from app.api.shelf import router as shelf_router
@@ -26,7 +26,7 @@ async def lifespan(app):
 app = FastAPI(
     title=settings.app_name,
     version="1.1.0",
-    description="知阅 LinguaFlow — AI 外刊阅读与英语学习助手",
+    description="知阅 LinguaFlow — 多语种外刊阅读与学习助手",
     lifespan=lifespan,
     dependencies=[Depends(bind_identity)],
 )
@@ -34,6 +34,7 @@ app.mount("/assets", StaticFiles(directory=Path(__file__).parent / "static" / "a
 app.include_router(bookmarks_router, prefix="/api/v1")
 app.include_router(accounts_router, prefix="/api/v1")
 app.include_router(insights_router, prefix="/api/v1")
+app.include_router(recommendations_router, prefix="/api/v1")
 app.include_router(context_ai_router, prefix="/api/v1")
 app.include_router(editions_router, prefix="/api/v1")
 app.include_router(shelf_router, prefix="/api/v1")

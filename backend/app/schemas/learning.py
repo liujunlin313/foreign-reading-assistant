@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import BaseModel, Field
+from pydantic import AliasChoices, BaseModel, Field
 from typing import Literal
 
 class VocabularyCreate(BaseModel):
@@ -13,7 +13,8 @@ class VocabularyCreate(BaseModel):
 class VocabularyRead(BaseModel):
     id: str
     term: str
-    normalized_term: str
+    normalized_term: str = Field(validation_alias=AliasChoices('display_normalized_term', 'normalized_term'))
+    language: str = 'en'
     base_definition: str | None = None
     mastery_level: int
     status: str

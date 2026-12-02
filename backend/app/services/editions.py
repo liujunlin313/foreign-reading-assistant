@@ -12,7 +12,7 @@ from urllib.parse import urlencode, urlsplit
 
 from lxml import html
 
-from app.services import plos
+from app.services import debian_news, plos
 
 # The Japanese and traditional Chinese editions use publisher-specific host names.
 LANGUAGES = {
@@ -22,6 +22,8 @@ LANGUAGES = {
     "ar": ("阿拉伯语", "ar"), "zh": ("中文（繁体）", "zht"), "ja": ("日语", "jp"),
     "hi": ("印地语", "hi"), "bn": ("孟加拉语", "bn"),
 }
+EDITION_LABELS = {code: values[0] for code, values in LANGUAGES.items()}
+EDITION_LABELS.update({"cs": "捷克语", "ko": "韩语", "sv": "瑞典语"})
 GV = "global-voices"
 JOURNALS = {"plos-one": ("PLOS ONE", "1932-6203", "pone"),
             "plos-biology": ("PLOS Biology", "1545-7885", "pbio"),
@@ -30,8 +32,9 @@ JOURNALS = {"plos-one": ("PLOS ONE", "1932-6203", "pone"),
 
 def catalogue():
     return {"languages": [{"code": code, "name": label, "rtl": code == "ar"}
-                          for code, (label, _) in LANGUAGES.items()],
-            "sources": [{"id": GV, "name": "Global Voices · 全球之声", "languages": list(LANGUAGES)}]
+                          for code, label in EDITION_LABELS.items()],
+            "sources": [{"id": debian_news.SOURCE, "name": debian_news.NAME, "languages": list(debian_news.LANGUAGES)},
+                        {"id": GV, "name": "Global Voices · 全球之声", "languages": list(LANGUAGES)}]
                        + [{"id": key, "name": journal[0], "languages": ["en"]} for key, journal in JOURNALS.items()]}
 
 
@@ -104,7 +107,7 @@ def _summary(id, paper):
 
 @lru_cache(maxsize=48)
 def _edition_feed(language, query, limit, bucket):
-    args = {"per_page": limit}
+    args = {"per_page": limit, "_embed": "author"}
     if query:
         args["search"] = query
     data = _request(endpoint(language) + "/wp-json/wp/v2/posts?" + urlencode(args))
@@ -124,6 +127,8 @@ def _edition_feed(language, query, limit, bucket):
 def search(source, language, query, limit):
     if source == GV:
         return [_summary(i, p) for i, p in _edition_feed(language, query, limit, int(time() // 900))]
+    if source == debian_news.SOURCE:
+        return debian_news.search(language, query, limit)
     journal = JOURNALS[source]
     return [{**item, "source": source, "source_name": journal[0], "language": "en"}
             for item in plos.search(query, limit, journal=journal)]
@@ -137,8 +142,10 @@ def download(source, language, id, *, refresh=False):
             cached = _recent.get((language, id))
             if cached and not refresh and monotonic() - cached[0] < 900:
                 return cached[1]
-        data = _request(endpoint(language) + "/wp-json/wp/v2/posts/" + str(int(id)))
+        data = _request(endpoint(language) + "/wp-json/wp/v2/posts/" + str(int(id)) + "?_embed=author")
         if not isinstance(data, dict) or str(data.get("id")) != id:
             raise plos.SourceError("刊源返回了不同的文章编号")
         return _paper(data, language)
+    if source == debian_news.SOURCE:
+        return debian_news.download(language, id, refresh=refresh)
     return plos.download(id, journal=JOURNALS[source])

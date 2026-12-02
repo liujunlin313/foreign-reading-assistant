@@ -10,10 +10,12 @@ def clean_text(value: str) -> str:
     lines = [re.sub(r"[\t\f\v ]+", " ", line).strip() for line in value.split("\n")]
     return re.sub(r"\n{3,}", "\n\n", "\n".join(lines)).strip()
 
-def sentences_with_offsets(text: str, base: int):
+def sentences_with_offsets(text: str, base: int, language: str = 'en'):
     # Split terminal punctuation only when followed by whitespace and a likely sentence start.
     closers = "\"'\u2019\u201d)]"
     pattern = re.compile(r"(?<!\bDr)(?<!\bMr)(?<!\bMrs)(?<!\bMs)(?<!\bProf)(?<!\be.g)[.!?](?:[\"'\u2019\u201d)]*)\s+(?=[\"'\u2018\u201c(]*[A-Z0-9])")
+    if language != "en":
+        pattern = re.compile(r"""[.!?](?:["'”’)]*)\s+(?=\S)""")
     pattern = re.compile("(?:" + pattern.pattern + r")|[。！？؟।]+[”’」』]*")
     start = 0
     for match in pattern.finditer(text):
@@ -55,7 +57,7 @@ def import_article(db: Session, user_id: str, payload: dict, *, commit: bool = T
         raw = match.group().strip(); start = match.start() + len(match.group()) - len(match.group().lstrip()); end = start + len(raw)
         para = Paragraph(version_id=version.id, paragraph_index=pi, content=raw, char_start=start, char_end=end, content_hash=hashlib.sha256(raw.encode()).hexdigest())
         db.add(para); db.flush()
-        for si, (text, a, b) in enumerate(sentences_with_offsets(raw, start)):
+        for si, (text, a, b) in enumerate(sentences_with_offsets(raw, start, article.language)):
             db.add(Sentence(paragraph_id=para.id, sentence_index=si, content=text, char_start=a, char_end=b, token_count=len(text.split())))
             count += 1
     version.sentence_count = count; article.current_version_id = version.id; article.content_hash = digest; article.status = "ready"

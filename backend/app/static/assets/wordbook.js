@@ -180,6 +180,7 @@
         const row = element("section","","word-entry");
         const head = element("div","","study-row");
         head.append(element("strong",word.term));
+        if (word.language) head.append(element("small", word.language.toUpperCase()));
         const mastery = element("select");
         mastery.setAttribute("aria-label",word.term+" 掌握度");
         ["新词","初识","学习中","较熟悉","熟悉","已掌握"].forEach((label,i) => mastery.add(new Option(label,i)));

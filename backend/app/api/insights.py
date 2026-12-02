@@ -2,7 +2,7 @@ from collections import OrderedDict
 from threading import Lock
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -11,9 +11,10 @@ from app.core.identity import current_user_id
 from app.core.database import get_db
 from app.models.entities import Article, ArticleVersion, Paragraph, Vocabulary
 from reading_metrics import reading_difficulty
-from reading_terms import profile
+from reading_terms import profile, vocabulary_key
 
 router = APIRouter(prefix="/insights", tags=["learning"])
+recommendations_router = APIRouter(tags=["learning"])
 _profiles = OrderedDict()
 _lock = Lock()
 
@@ -53,22 +54,59 @@ async def insights(kind: Literal["book","article"], material: str, version: str 
         if not material.isascii() or not material.isdigit() or len(material) > 10:
             raise HTTPException(422, "无效的书号")
         result = await library_get(f"/books/{int(material)}/keywords", version=version)
-        lang, level, version_id, keywords = "en", result["difficulty_level"], result["version_id"], result["keywords"]
+        lang, level, version_id, keywords = result.get("language") or "en", result["difficulty_level"], result["version_id"], result["keywords"]
     else:
         article, edition = owned_edition(db, material, version)
         lang, version_id = article.language, edition.id
         level = (article.difficulty_level if edition.id == article.current_version_id else
                  reading_difficulty(edition.plain_text, lang)[0])
         keywords = article_profile(db, article, edition)
-    terms = [row["term"] for row in keywords]
-    mastery = dict(db.execute(select(Vocabulary.normalized_term, Vocabulary.mastery_level).where(
-        Vocabulary.user_id == user, Vocabulary.normalized_term.in_(terms))).all())
-    known = sum(v >= 4 for v in mastery.values())
-    familiarity = round(known / len(mastery), 3) if mastery else None
+    return personalize(db, user, lang, level, version_id, keywords)
+
+
+def personalize(db, user, lang, level, version_id, keywords):
+    keys = {vocabulary_key(row["term"], lang): row["term"] for row in keywords}
+    matches = db.execute(select(Vocabulary.normalized_term, Vocabulary.mastery_level).where(
+        Vocabulary.user_id == user, Vocabulary.normalized_term.in_(keys))).all()
+    mastery = {keys[key]: score for key, score in matches}
+    known = sum(score >= 4 for score in mastery.values())
+    overlap = len(mastery)
+    familiarity = round(known / overlap, 3) if overlap else None
+    personal_level = None
+    if overlap >= 3 and level is not None:
+        adjustment = -1 if familiarity >= 0.75 else (1 if familiarity <= 0.25 else 0)
+        personal_level = min(5, max(1, level + adjustment))
     ranked = sorted(keywords, key=lambda row: (mastery.get(row["term"], 0) >= 4, -row["count"], row["term"]))
-    if mastery:
-        reason = f"候选关键词中有 {len(mastery)} 个在你的生词本，{known} 个已熟悉；优先显示其他高频词。"
+    reason = f"有 {overlap} 个关键词在你的生词本，其中 {known} 个已熟悉。" if overlap else "本文关键词和你的生词本暂无重合。"
+    if personal_level is None:
+        reason += "重合词少于三个时，推荐采用材料基础难度。"
     else:
-        reason = "目前没有重合的个人词汇记录，先按本文出现频率推荐。"
-    return {"version_id":version_id, "language":lang, "difficulty_level":level,
-            "familiarity":familiarity, "reason":reason, "keywords":ranked[:12]}
+        reason += f"结合这些词的掌握情况，个人预计难度为 {personal_level}/5。"
+    return {"version_id": version_id, "language": lang, "difficulty_level": level,
+            "personal_difficulty_level": personal_level, "familiarity": familiarity,
+            "reason": reason, "keywords": ranked[:12]}
+
+
+@recommendations_router.get("/recommendations")
+def recommendations(target: int = Query(3, ge=1, le=5), language: str | None = None,
+                    db: Session = Depends(get_db)):
+    user = current_user_id()
+    query = select(Article).where(Article.user_id == user, Article.is_archived.is_(False),
+                                  Article.status == "ready", Article.current_version_id.is_not(None))
+    if language:
+        query = query.where(Article.language == language)
+    candidates = db.scalars(query.order_by(Article.updated_at.desc(), Article.id).limit(24))
+    results = []
+    for article in candidates:
+        version = db.get(ArticleVersion, article.current_version_id)
+        if version is None:
+            continue
+        suggestion = personalize(db, user, article.language, article.difficulty_level,
+                                 version.id, article_profile(db, article, version))
+        suggestion.pop("keywords")
+        results.append({"id": article.id, "title": article.title, **suggestion})
+    def distance(item):
+        level = item["personal_difficulty_level"] or item["difficulty_level"]
+        return (abs(level - target) if level else 6, item["personal_difficulty_level"] is None)
+    results.sort(key=distance)
+    return {"target": target, "candidate_count": len(results), "items": results[:8]}

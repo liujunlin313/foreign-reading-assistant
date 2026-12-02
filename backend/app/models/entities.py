@@ -141,6 +141,15 @@ class Vocabulary(Base, TimestampMixin):
     repetition_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     last_review_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     next_review_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
+    @property
+    def language(self):
+        prefix, separator, _ = self.normalized_term.partition(":")
+        return prefix if separator and 2 <= len(prefix) <= 3 and prefix.isalpha() else "en"
+
+    @property
+    def display_normalized_term(self):
+        return self.normalized_term.split(":", 1)[1] if self.language != "en" else self.normalized_term
+
     sources: Mapped[list["VocabularySource"]] = relationship(back_populates="vocabulary", cascade="all, delete-orphan")
     reviews: Mapped[list["ReviewRecord"]] = relationship(back_populates="vocabulary", cascade="all, delete-orphan")
     __table_args__ = (

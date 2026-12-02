@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 from app.api.routes import ensure_user
 from app.core.database import get_db
 from app.models.entities import Article, PeriodicalTask, User
-from app.services import editions
+from app.services import debian_news, editions
 from app.services.article_import import import_article
 from app.services.plos import SourceError
 
@@ -14,9 +14,10 @@ router = APIRouter(prefix="/editions", tags=["editions"])
 
 
 def validate(source, language):
-    if language not in editions.LANGUAGES:
+    if language not in editions.EDITION_LABELS:
         raise HTTPException(422, "此语种尚未接入")
-    if source != editions.GV and (source not in editions.JOURNALS or language != "en"):
+    available = next((item["languages"] for item in editions.catalogue()["sources"] if item["id"] == source), ())
+    if language not in available:
         raise HTTPException(422, "该刊源没有所选语种")
 
 
@@ -30,7 +31,10 @@ def search(language: str = "en", source: str = editions.GV, q: str = Query("", m
            limit: int = Query(8, ge=1, le=12)):
     validate(source, language)
     try:
-        return {"items": editions.search(source, language, q.strip(), limit)}
+        result = {"items": editions.search(source, language, q.strip(), limit)}
+        if source == debian_news.SOURCE and q.strip():
+            result["scope"] = "在该语种最近 12 则官方公告中检索"
+        return result
     except (SourceError, ValueError, KeyError) as exc:
         raise HTTPException(502, "未能读取这个语种的刊源，请重试") from exc
 
@@ -46,11 +50,15 @@ class Selection(BaseModel):
 def acquire(selection: Selection, db: Session = Depends(get_db)):
     validate(selection.source, selection.language)
     user = ensure_user(db)
-    key = (f"gv:{selection.language}:{selection.id}" if selection.source == editions.GV else selection.id)
+    if selection.source == debian_news.SOURCE:
+        key, expected = f"deb:{selection.language}:{selection.id}", debian_news.NAME
+    elif selection.source == editions.GV:
+        key, expected = f"gv:{selection.language}:{selection.id}", "Global Voices"
+    else:
+        key, expected = selection.id, editions.JOURNALS[selection.source][0]
     task = db.get(PeriodicalTask, (user.id, key))
     if not selection.refresh and task and task.article_id:
         article = db.get(Article, task.article_id)
-        expected = "Global Voices" if selection.source == editions.GV else editions.JOURNALS[selection.source][0]
         if article and article.user_id == user.id and article.source_name == expected and article.language == selection.language:
             return {"article_id": article.id, "status": "local"}
     try:

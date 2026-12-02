@@ -66,6 +66,7 @@
       if (serial !== revision) return;
       const hits = data.items || [];
       get('onlineStatus').textContent = hits.length ? '在线刊源 · ' + hits.length + ' 个结果' : '在线刊源也没有找到该主题，请尝试该语种的其他关键词。';
+      if (data.scope) get('onlineStatus').textContent += ' · ' + data.scope;
       for (const item of hits) {
         const card = row(item.title, [item.source_name||item.source,item.author,item.published_at?.slice(0,10)].filter(Boolean).join(' · '));
         const link = sourceLink(item.url);

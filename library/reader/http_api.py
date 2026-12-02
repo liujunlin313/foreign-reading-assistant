@@ -61,7 +61,7 @@ def serve(port):
                             exists = info and conn.execute("SELECT 1 FROM book_versions WHERE book_id=%s AND version_id=%s",
                                                            (book, version)).fetchone()
                             result = ({"version_id":version, "difficulty_level":level and level["difficulty_level"],
-                                       "keywords":db.book_keywords(book, version)} if exists else None)
+                                       "language":info["language"], "keywords":db.book_keywords(book, version)} if exists else None)
                         elif match[2] == "contexts":
                             term = value("term", "").strip()
                             offset, limit = int(value("offset", 0)), int(value("limit", 20))

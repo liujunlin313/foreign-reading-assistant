@@ -38,6 +38,11 @@ def spans(text):
             i += 1
 
 
+def vocabulary_key(term, language="en"):
+    normalized = " ".join(unicodedata.normalize("NFKC", term).casefold().split())
+    return normalized if language == "en" else f"{language}:{normalized}"
+
+
 def profile(passages):
     counts, anchors = Counter(), {}
     for section, block, paragraph_id, text in passages:
@@ -48,7 +53,8 @@ def profile(passages):
             counts[term] += 1
             if term not in anchors:
                 anchors[term] = {"section": section, "block_no": block, "paragraph_id": paragraph_id,
-                                 "start": start, "end": end, "text": text[max(0,start-42):end+52]}
+                                 "start": start, "end": end, "surface": surface,
+                                 "text": text[max(0,start-42):end+52]}
     return [{"term": term, "count": count, **anchors[term]} for term, count in counts.most_common(160)]
 
 

@@ -27,7 +27,7 @@ def today(limit: int = Query(25, ge=1, le=100), db: Session = Depends(get_db)):
     for word in rows:
         origins = sources(word.id, db)
         location = origins[0] if origins else None
-        items.append({"id": word.id, "term": word.term, "definition": word.base_definition,
+        items.append({"id": word.id, "term": word.term, "language": word.language, "definition": word.base_definition,
                       "context": location.get("context") if location else None, "location": location})
     return {"items": items}
 

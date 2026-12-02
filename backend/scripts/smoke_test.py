@@ -1,5 +1,6 @@
 """Local API smoke test: health -> create article -> read article content."""
-import json
+import argparse
+from getpass import getpass
 import uuid
 import httpx
 
@@ -13,7 +14,13 @@ content = (
 )
 
 def main():
+    parser = argparse.ArgumentParser(description="Check reading with your own local account")
+    parser.add_argument("--username", help="Registered reading account")
+    args = parser.parse_args()
+    name = args.username or input("Reader username: ").strip()
     with httpx.Client(timeout=20) as client:
+        login = client.post(f"{BASE}/auth/login", json={"username": name, "password": getpass("Password: ")})
+        login.raise_for_status()
         health = client.get(f"{BASE}/system/health")
         health.raise_for_status()
         print(f"health_http: {health.status_code}")

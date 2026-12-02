@@ -14,6 +14,7 @@ from typing import Literal
 from app.api.routes import ensure_user
 from app.core.config import settings
 from app.core.identity import current_user_id
+from reading_terms import vocabulary_key
 from app.core.database import get_db
 from app.models.entities import Article, ArticleVersion, Paragraph, Sentence
 from app.models.entities import Vocabulary, VocabularyPassage, VocabularySource, uid
@@ -84,8 +85,8 @@ def multilingual_entry(term, language):
 def lookup(term: str = Query(min_length=1, max_length=100), language: str = "en"):
     normalized = " ".join(term.lower().split()).replace("’", "'")
     if language != "en":
-        from app.services.editions import LANGUAGES
-        if language not in LANGUAGES or not normalized or not any(c.isalpha() for c in normalized):
+        from app.services.editions import EDITION_LABELS
+        if language not in EDITION_LABELS or not normalized or not any(c.isalpha() for c in normalized):
             raise HTTPException(422, "无效的词条或语种")
         return multilingual_entry(normalized, language)
     if not re.fullmatch(r"[a-z]+(?:[ '-][a-z]+)*", normalized):
@@ -98,6 +99,7 @@ class Passage(BaseModel):
     id: str = Field(min_length=1, max_length=128)
     version_id: str = Field(min_length=1, max_length=128)
     title: str = Field(min_length=1, max_length=500)
+    language: str = Field(default='en', pattern=r'^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$')
     section: int = Field(default=0, ge=0)
     block_no: int = Field(ge=0)
     paragraph_id: str | None = Field(default=None, max_length=64)
@@ -128,7 +130,7 @@ def save_passage(payload: Passage, db: Session = Depends(get_db)):
         raise HTTPException(422, "选区和原文不一致，请重新选择")
     context = sentence.content if sentence else _excerpt(text, payload.start, payload.end)
     ensure_user(db)
-    normalized = " ".join(payload.term.casefold().split())
+    normalized = vocabulary_key(payload.term, article.language if payload.kind == "article" else payload.language)
     db.execute(insert(Vocabulary).values(
         id=uid(), user_id=current_user_id(), term=payload.term, normalized_term=normalized,
         base_definition=payload.definition).on_conflict_do_nothing(index_elements=["user_id", "normalized_term"]))

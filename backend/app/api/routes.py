@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from sqlalchemy import select, text, or_
+from reading_terms import vocabulary_key
 from app.core.database import get_db
 from app.core.config import settings
 from app.core.identity import current_user_id
@@ -236,7 +237,7 @@ def verify_source(db, article_id=None, version_id=None, paragraph_id=None, sente
 @router.post("/vocabulary", status_code=201)
 def add_vocabulary(payload: VocabularyCreate, db: Session = Depends(get_db)):
     verify_source(db, payload.article_id, payload.version_id, sentence_id=payload.sentence_id)
-    normalized = payload.term.strip().lower()
+    normalized = vocabulary_key(payload.term, db.get(Article, payload.article_id).language)
     item = db.scalar(select(Vocabulary).where(Vocabulary.user_id == current_user_id(),
                                                Vocabulary.normalized_term == normalized))
     if item is None:

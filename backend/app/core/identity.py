@@ -42,7 +42,7 @@ async def bind_identity(request: Request, db: Session = Depends(get_db)):
     if expected and expected != user:
         raise HTTPException(409, "此标签页的登录身份已更改，请刷新")
     public = (path.startswith("/api/v1/auth/") or path.startswith("/api/v1/library/")
-              or path in {"/api/v1/system/health", "/api/v1/system/ai-health", "/api/v1/dictionary",
+              or path in {"/api/v1/editions/languages", "/api/v1/editions/search", "/api/v1/system/health", "/api/v1/system/ai-health", "/api/v1/dictionary",
                           "/api/v1/periodicals/search"})
     if path.startswith("/api/v1/") and not public and not user:
         raise HTTPException(401, "请先登录")

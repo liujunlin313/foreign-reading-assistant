@@ -30,6 +30,7 @@
       if(version!==generation)return;
       const parts=[];
       if(data.difficulty_level)parts.push('材料难度 '+data.difficulty_level+'/5');
+      if(data.personal_difficulty_level)parts.push('对你的预计难度 '+data.personal_difficulty_level+'/5');
       if(data.familiarity!=null)parts.push('已记录词掌握率 '+Math.round(data.familiarity*100)+'%');
       if(data.reason)parts.push(data.reason);
       status.textContent=parts.join(' · ');
@@ -38,13 +39,50 @@
           const target={...loc,...hit,id:loc.id,version_id:loc.version_id,paragraph_id:hit.paragraph_id||null};
           close();
           try{
-            await window.LinguaWordbook.jump(target,Array.from(hit.text||'').slice(hit.start,hit.end).join('')||hit.term);
+            await window.LinguaWordbook.jump(target,hit.surface||hit.term);
           }catch(error){get('readerStatus').textContent=error.message;}
         }));
       }
       if(!terms.childElementCount)terms.textContent='暂无可定位的关键词。';
     }catch(error){if(version===generation)status.textContent=error.message;}
   }
+  const recommendDialog=get('recommendDialog'),recommendStatus=get('recommendStatus'),recommendList=get('recommendedArticles');
+  let recommendationRequest=0;
+  const targetLevel=get('recommendTarget'),language=get('recommendLanguage');
+  async function recommend(){
+    const serial=++recommendationRequest;
+    recommendList.replaceChildren();recommendStatus.textContent='正在根据已保存的文章和学习记录筛选…';
+    const params=new URLSearchParams({target:targetLevel.value});
+    if(language.value)params.set('language',language.value);
+    try{
+      const data=await request(API+'/recommendations?'+params);
+      if(serial!==recommendationRequest||!recommendDialog.open)return;
+      recommendStatus.textContent=data.items.length?'按适合程度排序 · 从最近 '+data.candidate_count+' 篇中选出':'当前条件下没有可推荐的文章。可切换语种，或先获取一篇外刊。';
+      for(const item of data.items){
+        const row=node('article','');row.className='find-hit';
+        const detail=node('div',''),title=node('strong',item.title);
+        title.lang=item.language||'und';
+        const levels=[];
+        if(item.difficulty_level!=null)levels.push('材料难度 '+item.difficulty_level+'/5');
+        if(item.personal_difficulty_level!=null)levels.push('对你的预计难度 '+item.personal_difficulty_level+'/5');
+        detail.append(title,node('p',[item.language,...levels].filter(Boolean).join(' · ')));
+        if(item.reason)detail.append(node('p',item.reason));
+        row.append(detail,button('开始阅读',()=>{
+          recommendDialog.close();
+          LinguaReader.open({kind:'article',id:item.id,language:item.language});
+        }));
+        recommendList.append(row);
+      }
+    }catch(error){if(serial===recommendationRequest)recommendStatus.textContent=error.message;}
+  }
+  get('openRecommendations').onclick=async()=>{
+    if(!await LinguaAccount.ready){LinguaAccount.show();return;}
+    const previous=language.value;
+    language.replaceChildren(new Option('全部',''),...Array.from(get('editionLanguage').options,o=>new Option(o.text,o.value)));
+    if([...language.options].some(o=>o.value===previous))language.value=previous;
+    recommendDialog.showModal();void recommend();
+  };
+  targetLevel.onchange=language.onchange=recommend;
   get('openInsights').onclick=open;get('closeInsights').onclick=close;
   document.addEventListener('lingua:explain-selection',open);
   get('contextForm').onsubmit=async event=>{
