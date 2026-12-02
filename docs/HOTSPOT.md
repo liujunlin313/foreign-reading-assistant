@@ -1,0 +1,69 @@
+# 用手机热点共享阅读器
+
+手机开热点，Windows 电脑和同学的设备连到同一个热点。由电脑提供阅读服务。准备 Docker Desktop（Linux 容器模式），打开仓库根目录的 PowerShell。
+
+~~~powershell
+.\deploy\reader.ps1 start
+~~~
+
+首次启动会构建镜像、建表、导入随附公共外刊并启动定时采集。终端会打印当前物理网卡的两个地址。打开项目下的 `.reader-local/join.html` 展示二维码，可让同学直接扫码。换热点后重新运行同一命令。多张物理网卡同时在线时，用 `-LanIp` 指定连接热点的那一张。只在本机使用可加 `-LocalOnly`。默认端口是 8780 和 8443，可通过 `-HttpPort`、`-HttpsPort` 更改。手机热点开启者本身能否访问客户端由手机系统的热点隔离设置决定。
+
+| 入口 | 手机端使用方式 |
+| --- | --- |
+| HTTP 在线阅读 | 同热点设备直接扫码浏览公共书架。涉及个人账号和密码时使用 HTTPS。 |
+| HTTPS 登录、续读与离线阅读 | 由部署者把本机的 `.reader-local/reader-ca.crt` 通过可信途径交给设备所有者，安装并信任这台电脑专用的根证书，再扫 HTTPS 码。Android 可在系统安全设置中安装 CA；iOS 安装描述文件后，在“设置 → 通用 → 关于本机 → 证书信任设置”启用完全信任。按设备系统及组织策略操作。登录后在阅读页先保存材料，再断网打开。 |
+
+根证书的私钥只在网关 Docker 卷内。团队只分发公开的 `reader-ca.crt`。停止使用该环境后，可在手机移除该根证书。本地服务未映射 PostgreSQL 或书库内部端口。
+
+## 连接诊断
+
+~~~powershell
+.\deploy\reader.ps1 links
+.\deploy\reader.ps1 status
+python deploy/doctor.py
+~~~
+
+`status` 显示容器、长书数量、各刊源任务和本机 HTTP 状态。`doctor.py` 检查无线网卡地址上的 HTTP、HTTPS 证书、公共书架和书库接口。本机正常而手机超时，先核对两端 Wi-Fi 和二维码 IP，再检查热点的客户端隔离及 Windows 入站防火墙。如果需要添加入站规则，在管理员 PowerShell 运行 `.\deploy\reader.ps1 start -OpenFirewall`。规则只对所选网卡、本机地址、本地子网和两个网页端口生效。重新指定 IP 或端口后重新运行此命令。停止服务用 `.\deploy\reader.ps1 stop`，数据保存在命名卷里。
+
+## 迁移 501 本书和公共外刊
+
+仓库包含可离线使用的初始公共外刊。现有 501 本长书从单独交接的备份恢复。传输工具使用 Python 3.11 或更新版本，仅依赖标准库。
+
+~~~powershell
+python deploy/transfer.py restore "C:\ReaderBackups\reader-library-20261114"
+python deploy/transfer.py export "C:\ReaderBackups\class-public-01"
+~~~
+
+迁移到另一台电脑：克隆同一版本、运行启动命令，在空的长书库上执行 `restore` 并传入导出的目录。备份包括 PostgreSQL 逻辑备份、原件 ZIP、公共文章各版本和文件 SHA-256。恢复前校验文件；所有长书在一个事务中写入。重复恢复同一份包会复用导入记录，遇到不同的现有长书库会停止。旧 Team1 导出兼容原有的文件大小记录。恢复后执行 `status` 核对数量，打开《战争与和平》及一篇外刊核对分段和版本。容器里的长书 CLI 仍可交互：
+
+~~~powershell
+docker compose --env-file .reader-local/db.env --env-file .reader-local/network.env exec library python -m reader shell
+~~~
+
+公共文章的出处、翻译关系和所在版本保存在资料包中，目标机可以按同一版本重现原段。
+
+个人账号和学习记录单独处理。`private-backup` 包含口令哈希和私人学习资料，应只交给相应环境的管理员。会话和验证码在备份中清除。
+
+~~~powershell
+python deploy/transfer.py private-backup "C:\ReaderBackups\private.sqlite"
+~~~
+
+恢复个人资料时，在**新环境、首次启动服务之前**操作。先运行 `.\deploy\reader.ps1 prepare`，再运行 `docker compose --env-file .reader-local/db.env build web` 和 `python deploy/transfer.py private-restore "C:\ReaderBackups\private.sqlite"`，最后运行 `.\deploy\reader.ps1 start`。已有学习库的环境会拒绝覆盖。可选的账号验证邮箱和 AI 配置放在本机 `.reader-local/app.env`，与 GitHub 的团队通知凭据分别保存。
+
+## 团队更新邮件
+
+每次推送 `main`，GitHub Actions 运行后端测试，再把该次全部提交按作者汇总发给仓库变量 `WHALE_MAIL_TO` 中的单一收件人。邮件标题以“哦鲸鲸 🐳”开头，包含实际测试结果、运行链接、提交链接和内嵌鲸鱼插画。工作流记录邮件是发出还是因缺少配置而跳过。仓库管理员在 Settings → Secrets and variables → Actions 配置：
+
+| 设置 | 值 |
+| --- | --- |
+| Variable `WHALE_MAIL_TO` | 同意接收摘要的一个邮箱 |
+| Secrets `WHALE_SMTP_USER`、`WHALE_SMTP_PASSWORD` | 发件邮箱及其 SMTP 授权码 |
+| 可选 Variables `WHALE_SMTP_HOST`、`WHALE_SMTP_PORT` | 默认 QQ SMTP 的 TLS 端口 465 |
+
+GitHub 原生 PR 通知由每个用户的订阅设置控制。提交标题使用普通功能描述。邮件系统接受投递后，最终收件和垃圾邮件分类以收件箱为准。
+
+已有机器的旧学习数据可通过一次性认领码归属到指定账号。管理员在本机容器中运行下方命令，把短期认领码交给数据所有者，在注册页使用。
+
+~~~powershell
+docker compose --env-file .reader-local/db.env --env-file .reader-local/app.env --env-file .reader-local/network.env exec web python -m scripts.claim_local_account
+~~~

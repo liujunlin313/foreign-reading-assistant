@@ -59,6 +59,15 @@ services:
       interval: 10s
       timeout: 5s
       retries: 12
+  collector:
+    <<: *app
+    command: ["python","-m","scripts.public_catalog","worker"]
+    environment:
+      DATABASE_URL: sqlite:////opt/reader/backend/data/linguaflow.db
+    volumes:
+      - learning:/opt/reader/backend/data
+    depends_on:
+      web: {condition: service_healthy}
   gateway:
     image: caddy:2-alpine
     restart: unless-stopped
@@ -76,4 +85,5 @@ volumes:
   postgres:
   originals:
   learning:
+    name: ${READER_LEARNING_VOLUME:-${COMPOSE_PROJECT_NAME}_learning}
   tls:
