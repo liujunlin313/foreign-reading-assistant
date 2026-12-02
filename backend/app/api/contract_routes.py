@@ -11,7 +11,10 @@ from app.api.concordance import router as concordance_router
 from app.api.wordbook import router as wordbook_router
 from app.api.activity import router as activity_router
 
+from app.api.reviews import router as reviews_router
+
 router = APIRouter()
+router.include_router(reviews_router)
 router.include_router(concordance_router)
 router.include_router(wordbook_router)
 router.include_router(activity_router)
@@ -116,12 +119,8 @@ def search_suggestions(q: str = ""): pending()
 
 @router.get("/learning/dashboard", tags=["learning"])
 def learning_dashboard(): pending()
-@router.get("/learning/reviews/today", tags=["learning"])
-def today_reviews(): pending()
 @router.get("/learning/statistics", tags=["learning"])
 def learning_statistics(): pending()
-@router.post("/learning/reviews/submit", tags=["learning"])
-def submit_review(payload: dict[str, Any]): pending()
 
 @router.get("/knowledge/notes", tags=["knowledge"])
 def list_notes(): pending()
