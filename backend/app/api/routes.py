@@ -114,31 +114,8 @@ def search_articles(q: str, source_name: str | None = None, difficulty_min: int 
     query = q.strip()
     if not query or len(query) > 200 or not 1 <= limit <= 100:
         raise HTTPException(422, "请输入 1–200 个字符，结果上限为 100")
-    # Quote each word as FTS data so punctuation and operators in a title are literal.
-    phrase = " AND ".join('"' + token.replace('"', '""') + '"' for token in query.split())
-    rows = db.execute(text("""
-        SELECT f.article_id, f.content FROM paragraph_fts AS f
-        JOIN articles AS a ON a.current_version_id = f.version_id
-        WHERE paragraph_fts MATCH :phrase AND (a.user_id = :user OR EXISTS (SELECT 1 FROM public_articles p WHERE p.article_id = a.id)) AND NOT a.is_archived
-        ORDER BY bm25(paragraph_fts) LIMIT :cap
-    """), {"phrase": phrase, "user": current_user_id(), "cap": limit * 10}).mappings().all()
-    snippets = {}
-    for row in rows:
-        hits = snippets.setdefault(row["article_id"], [])
-        if len(hits) < 3:
-            hits.append(row["content"])
-    stmt = select(Article).where(
-        visible_articles(current_user_id()), Article.status == "ready", Article.is_archived.is_(False),
-        or_(Article.id.in_(snippets.keys()), Article.title.icontains(query, autoescape=True)),
-    )
-    if language: stmt = stmt.where(Article.language == language)
-    if source_name: stmt = stmt.where(Article.source_name == source_name)
-    if difficulty_min is not None: stmt = stmt.where(Article.difficulty_level >= difficulty_min)
-    if difficulty_max is not None: stmt = stmt.where(Article.difficulty_level <= difficulty_max)
-    articles = db.scalars(stmt.order_by(Article.title, Article.id).limit(limit)).all()
-    return {"articles": [{"id": a.id, "title": a.title, "language": a.language, "source_name": a.source_name, "source_url": a.source_url,
-                          "difficulty_level": a.difficulty_level, "paragraphs": snippets.get(a.id, [])}
-                         for a in articles], "total": len(articles)}
+    from app.services.article_search import search
+    return search(db, current_user_id(), query, language, source_name, difficulty_min, difficulty_max, limit)
 
 
 @router.get("/articles/{article_id}/content", response_model=ArticleContentRead)
