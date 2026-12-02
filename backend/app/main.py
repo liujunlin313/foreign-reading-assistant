@@ -1,5 +1,7 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
+from app.api.accounts import router as accounts_router
+from app.core.identity import bind_identity
 from fastapi.staticfiles import StaticFiles
 from app.api.library import router as library_router
 from fastapi.responses import HTMLResponse
@@ -21,8 +23,10 @@ app = FastAPI(
     version="1.1.0",
     description="知阅 LinguaFlow — AI 外刊阅读与英语学习助手",
     lifespan=lifespan,
+    dependencies=[Depends(bind_identity)],
 )
 app.mount("/assets", StaticFiles(directory=Path(__file__).parent / "static" / "assets"), name="assets")
+app.include_router(accounts_router, prefix="/api/v1")
 app.include_router(library_router, prefix="/api/v1")
 app.include_router(router, prefix="/api/v1")
 app.include_router(periodicals_router, prefix="/api/v1")

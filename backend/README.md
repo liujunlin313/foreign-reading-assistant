@@ -31,3 +31,11 @@ if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Desti
 学习服务通过 Europe PMC 检索 PLOS ONE 的开放英文文章，可用英文主题 `solar energy` 体验。`GET /api/v1/periodicals/search?q=solar%20energy` 返回标题、作者、日期和 PMC 编号。向 `POST /api/v1/periodicals/acquire` 提交 `{"id":"PMC13225426"}` 后，使用返回的 `article_id` 打开正文。浏览器获取时传入 `prefer_local: true`，已有文章直接打开。省略该选项时会重新向刊源检查版本。导入会保留出处及可识别的 CC BY 或 CC0 许可，复取相同内容返回已有文章，更新的正文保留为新版本。
 
 在 `GET /api/v1/periodicals/tasks/PMC13225426` 查看导入次数、状态和错误。来源超时或临时中断后可再次获取，也可以调用 `POST /api/v1/periodicals/tasks/PMC13225426/retry`。若直接提交链接，`POST /api/v1/crawler/fetch` 接受 Europe PMC 的 `https://europepmc.org/articles/PMC…` 链接。
+
+## 账号、邮箱与旧学习库
+
+每位读者以独立用户名注册，使用至少 10 个字符的密码。已登录的读者可验证当前密码并绑定邮箱，密码找回使用该已验证邮箱。重置成功会撤销此账号所有设备的会话。书库和内置公开资源可跨账号访问，个人学习材料保存在各自账号下。
+
+如需接管升级前的本机学习数据，在原机 `backend` 目录执行 `.\.venv\Scripts\python.exe -m scripts.claim_local_account`，把终端生成的 15 分钟一次性认领码填在注册表单中。此流程保留原有的用户 ID、文章和生词关系。普通注册创建独立账号。
+
+真实邮箱收件需要在 `backend/.env` 设置 `SMTP_HOST`、`SMTP_FROM`、`SMTP_USERNAME` 和 `SMTP_PASSWORD`。默认 587 端口使用 STARTTLS；可将 `SMTP_SECURITY=ssl`、`SMTP_PORT=465` 用于直接 TLS。注册和账号密码登录可独立使用。验证码 10 分钟内有效，一次性使用，五次错误后失效。外网部署使用 HTTPS 并设置 `COOKIE_SECURE=true`。

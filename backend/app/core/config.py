@@ -1,3 +1,5 @@
+from typing import Literal
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -5,6 +7,13 @@ class Settings(BaseSettings):
     database_url: str = "sqlite:///./data/linguaflow.db"
     library_base_url: str = "http://127.0.0.1:8765"
     default_user_id: str = "local-user"
+    cookie_secure: bool = False
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_security: Literal["ssl", "starttls", "local"] = "starttls"
+    smtp_from: str = ""
+    smtp_username: str = ""
+    smtp_password: SecretStr = SecretStr("")
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-chat"

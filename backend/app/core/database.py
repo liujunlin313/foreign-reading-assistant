@@ -31,6 +31,7 @@ def get_db():
         db.close()
 
 def init_db():
+    from app.models import accounts, entities  # register models for CLI and web entry points
     Base.metadata.create_all(bind=engine)
     if engine.dialect.name == "sqlite":
         with engine.begin() as conn:
