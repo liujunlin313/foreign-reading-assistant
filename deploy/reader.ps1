@@ -1,0 +1,90 @@
+param(
+    [ValidateSet('start','links','status','stop')][string]$Action = 'start',
+    [string]$LanIp,
+    [switch]$LocalOnly,
+    [switch]$OpenFirewall,
+    [ValidateRange(1,65535)][int]$HttpPort = 8780,
+    [ValidateRange(1,65535)][int]$HttpsPort = 8443
+)
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
+$state = Join-Path $root '.reader-local'
+$cred = Join-Path $state 'db.env'
+$net = Join-Path $state 'network.env'
+$app = Join-Path $state 'app.env'
+function Write-Utf8($path, $value) {
+    [IO.File]::WriteAllText($path, $value, [Text.UTF8Encoding]::new($false))
+}
+function Compose {
+    & docker compose --env-file $cred --env-file $app --env-file $net -f (Join-Path $root 'compose.yaml') @args
+    if ($LASTEXITCODE -ne 0) { throw "Docker Compose failed (exit $LASTEXITCODE)." }
+}
+function PhysicalNetwork {
+    $physical = @(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | Select-Object -ExpandProperty ifIndex)
+    @(Get-NetIPConfiguration | Where-Object { $physical -contains $_.InterfaceIndex -and $_.IPv4Address -and $_.IPv4DefaultGateway })
+}
+function Show-Links {
+    $opts = ConvertFrom-StringData (Get-Content $net -Raw)
+    $addr = $opts.LAN_IP
+    $plain = "http://$($addr):$($opts.HTTP_PORT)"
+    $secure = "https://$($addr):$($opts.HTTPS_PORT)"
+    Write-Host "Online reading: $plain"
+    Write-Host "Offline-capable HTTPS (trust the exported CA first): $secure"
+    $page = Compose exec -T web python /opt/reader/deploy/join.py $plain $secure
+    Write-Utf8 (Join-Path $state 'join.html') ($page -join [Environment]::NewLine)
+    Compose cp 'gateway:/data/caddy/pki/authorities/local/root.crt' (Join-Path $state 'reader-ca.crt')
+    Write-Host "Share links and QR: $(Join-Path $state 'join.html')"
+}
+if ($Action -eq 'start') {
+    [void][IO.Directory]::CreateDirectory($state)
+    if (!(Test-Path $cred)) {
+        $bytes = New-Object byte[] 32
+        $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+        try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
+        Write-Utf8 $cred ('DB_PASSWORD=' + [BitConverter]::ToString($bytes).Replace('-',''))
+    }
+    if (!(Test-Path $app)) { Write-Utf8 $app "# Optional application settings for SMTP and DeepSeek" }
+    if ($LocalOnly) { $LanIp='127.0.0.1' }
+    if (!$LanIp) {
+        $choices = @(PhysicalNetwork)
+        if ($choices.Count -ne 1) {
+            $choices | Select-Object InterfaceAlias,@{n='Address';e={$_.IPv4Address.IPAddress}} | Out-Host
+            throw 'Choose a physical Wi-Fi or Ethernet address with -LanIp, or use -LocalOnly.'
+        }
+        $LanIp = @($choices[0].IPv4Address)[0].IPAddress
+    }
+    $ip = [Net.IPAddress]::Parse($LanIp)
+    if ($ip.AddressFamily -ne 'InterNetwork' -or $LanIp -eq '0.0.0.0' -or !(Get-NetIPAddress -IPAddress $LanIp -ErrorAction SilentlyContinue)) {throw 'Choose an IPv4 address assigned to this computer.'}
+    if ($HttpPort -eq $HttpsPort) {throw 'HTTP and HTTPS need different ports.'}
+    Write-Utf8 $net ("LAN_IP=$LanIp" + [Environment]::NewLine + "HTTP_PORT=$HttpPort" + [Environment]::NewLine + "HTTPS_PORT=$HttpsPort")
+    if ($OpenFirewall -and $LanIp -ne '127.0.0.1') {
+        $alias=(Get-NetIPAddress -AddressFamily IPv4 -IPAddress $LanIp).InterfaceAlias
+        $name='ForeignReader-Hotspot'
+        $rule=Get-NetFirewallRule -Name $name -ErrorAction SilentlyContinue
+        if ($rule) {
+            $rule | Set-NetFirewallRule -LocalAddress $LanIp -InterfaceAlias $alias -LocalPort $HttpPort,$HttpsPort -Protocol TCP -RemoteAddress LocalSubnet
+        } else {
+            New-NetFirewallRule -Name $name -DisplayName 'Foreign Reader - hotspot' -Direction Inbound -Action Allow -InterfaceAlias $alias -Profile Any -Protocol TCP -LocalPort $HttpPort,$HttpsPort -LocalAddress $LanIp -RemoteAddress LocalSubnet | Out-Null
+        }
+    }
+    Compose build web
+    Compose up -d --wait --wait-timeout 240
+    Show-Links
+} else {
+    if (!(Test-Path $net)) {throw 'Start this deployment first.'}
+    switch ($Action) {
+        'links' { Show-Links }
+        'stop' { Compose stop }
+        'status' {
+            Compose ps
+            $opts = ConvertFrom-StringData (Get-Content $net -Raw)
+            if (!(Get-NetIPAddress -IPAddress $opts.LAN_IP -ErrorAction SilentlyContinue)) {
+                Write-Warning 'The Wi-Fi address changed. Run start again to update links and QR.'
+            }
+            Compose exec -T library python -m reader stats
+            Compose exec -T web python -m scripts.public_catalog status
+            $url="http://$($opts.LAN_IP):$($opts.HTTP_PORT)/api/v1/system/health"
+            Invoke-RestMethod $url -TimeoutSec 5
+        }
+    }
+}
