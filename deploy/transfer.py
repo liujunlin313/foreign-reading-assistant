@@ -102,23 +102,29 @@ def restore_data(source):
             compose("exec", "-T", "library", "python", "/opt/reader/deploy/volume_files.py", "unpack", stdin=stream)
         # Validate extraction first. A failed pg_restore must never send partial SQL to psql.
         with tempfile.TemporaryFile() as sql, dump.open("rb") as stream:
-            sql.write(b"LOCK TABLE books IN ACCESS EXCLUSIVE MODE;\\n")
-            sql.write(b"DO $$ BEGIN IF EXISTS(SELECT FROM books) THEN RAISE EXCEPTION 'Library is no longer empty'; END IF; END $$;\\n")
+            sql.write(b"LOCK TABLE books IN ACCESS EXCLUSIVE MODE;\n")
+            sql.write(b"DO $$ BEGIN IF EXISTS(SELECT FROM books) THEN RAISE EXCEPTION 'Library is no longer empty'; END IF; END $$;\n")
             sql.flush()
             compose("exec","-T","db","pg_restore","--data-only","--disable-triggers","--no-owner",
                     "--no-privileges","--file=-",stdin=stream,stdout=sql)
-            sql.write(f"\\nINSERT INTO reader_import_receipts VALUES ('{signature}');\\n".encode())
+            sql.write(f"\nINSERT INTO public.reader_import_receipts VALUES ('{signature}');\n".encode())
             sql.flush()
             sql.seek(0)
-            compose(*psql, "--quiet", "--single-transaction", stdin=sql, stdout=subprocess.DEVNULL)
+            compose(*psql, "--quiet", "--single-transaction", "-f", "-", stdin=sql, stdout=subprocess.DEVNULL)
+    compose("exec", "-T", "library", "python", "-m", "reader", "init")
     if catalog.exists():
         public_catalog("import",catalog)
     compose("exec","-T","library","python","-m","reader","stats")
 
 
+def restore_private(path):
+    with path.open("rb") as stream:
+        compose("run","--rm","--no-deps","-T","web","python","/opt/reader/deploy/volume_files.py","restore-private",stdin=stream)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action",choices=["export","restore","private-backup"])
+    parser.add_argument("action",choices=["export","restore","private-backup","private-restore"])
     parser.add_argument("path",type=Path)
     args = parser.parse_args()
-    {"export":export_data, "restore":restore_data, "private-backup":export_private}[args.action](args.path.resolve())
+    {"export":export_data, "restore":restore_data, "private-backup":export_private, "private-restore":restore_private}[args.action](args.path.resolve())

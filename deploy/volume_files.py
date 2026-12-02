@@ -64,8 +64,27 @@ def private_snapshot():
             shutil.copyfileobj(stream, sys.stdout.buffer)
 
 
+def restore_private():
+    if LEARNING.exists():
+        raise ValueError("Private recovery requires a fresh learning volume with no SQLite file.")
+    with tempfile.TemporaryDirectory(dir=LEARNING.parent) as work:
+        staged = Path(work) / "recovery.sqlite"
+        with staged.open("wb") as out:
+            shutil.copyfileobj(sys.stdin.buffer,out)
+        with sqlite3.connect(staged) as conn:
+            if conn.execute("PRAGMA quick_check").fetchone() != ("ok",) or conn.execute("PRAGMA foreign_key_check").fetchone():
+                raise ValueError("Private snapshot failed integrity checks.")
+            if not conn.execute("SELECT version_num FROM alembic_version").fetchone():
+                raise ValueError("Expected a migrated learning database.")
+            conn.execute("PRAGMA journal_mode=DELETE")
+            for table in ("login_sessions", "account_challenges", "account_request_budgets"):
+                if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
+                    conn.execute(f"DELETE FROM {table}")
+        os.link(staged, LEARNING)  # Fails atomically if another process initialized the volume.
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("action", choices=["pack","unpack","private"])
+    parser.add_argument("action", choices=["pack","unpack","private","restore-private"])
     action = parser.parse_args().action
-    {"pack": originals, "unpack": unpack, "private": private_snapshot}[action]()
+    {"pack": originals, "unpack": unpack, "private": private_snapshot, "restore-private":restore_private}[action]()

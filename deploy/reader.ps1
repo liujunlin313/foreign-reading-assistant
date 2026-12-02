@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('start','links','status','stop')][string]$Action = 'start',
+    [ValidateSet('start','prepare','links','status','stop')][string]$Action = 'start',
     [string]$LanIp,
     [switch]$LocalOnly,
     [switch]$OpenFirewall,
@@ -35,7 +35,7 @@ function Show-Links {
     Compose cp 'gateway:/data/caddy/pki/authorities/local/root.crt' (Join-Path $state 'reader-ca.crt')
     Write-Host "Share links and QR: $(Join-Path $state 'join.html')"
 }
-if ($Action -eq 'start') {
+if ($Action -in @('prepare','start')) {
     [void][IO.Directory]::CreateDirectory($state)
     if (!(Test-Path $cred)) {
         $bytes = New-Object byte[] 32
@@ -67,6 +67,7 @@ if ($Action -eq 'start') {
             New-NetFirewallRule -Name $name -DisplayName 'Foreign Reader - hotspot' -Direction Inbound -Action Allow -InterfaceAlias $alias -Profile Any -Protocol TCP -LocalPort $HttpPort,$HttpsPort -LocalAddress $LanIp -RemoteAddress LocalSubnet | Out-Null
         }
     }
+    if ($Action -eq 'prepare') { Write-Host 'Deployment settings prepared.'; return }
     Compose build web
     Compose up -d --wait --wait-timeout 240
     Show-Links

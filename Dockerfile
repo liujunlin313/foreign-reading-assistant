@@ -1,12 +1,11 @@
 FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
 WORKDIR /opt/reader
+COPY backend/requirements.txt backend/requirements.txt
+COPY library/requirements.txt library/requirements.txt
+RUN --mount=type=cache,target=/root/.cache/pip sed '/^\.\.\//d' backend/requirements.txt library/requirements.txt > /tmp/runtime.txt && pip install -r /tmp/runtime.txt segno==1.6.6
 COPY packages/reading-metrics packages/reading-metrics
-COPY backend/requirements.txt backend/
-COPY library/requirements.txt library/
-WORKDIR /opt/reader/backend
-RUN pip install --no-cache-dir -r requirements.txt -r ../library/requirements.txt segno==1.6.6
-WORKDIR /opt/reader
+RUN --mount=type=cache,target=/root/.cache/pip pip install ./packages/reading-metrics
 COPY backend/app backend/app
 COPY backend/alembic backend/alembic
 COPY backend/alembic.ini backend/alembic.ini
