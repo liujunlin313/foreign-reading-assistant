@@ -2,6 +2,7 @@
 """PostgreSQL persistence for book metadata, versions and pageable text."""
 from functools import lru_cache
 from contextlib import closing
+from reader_lexicon.analysis import occurrences
 from reading_terms import profile
 import hashlib
 import os
@@ -190,7 +191,7 @@ def book_keywords(book_id, version):
         return profile((r["section_no"],r["block_no"],None,r["body"]) for r in cur)
 
 
-def word_contexts(conn, book_id, version, term, offset, limit):
+def word_contexts(conn, book_id, version, term, offset, limit, match="literal"):
     book = get_book(conn, book_id)
     if not book:
         return None
@@ -198,7 +199,6 @@ def word_contexts(conn, book_id, version, term, offset, limit):
     if not conn.execute("SELECT 1 FROM book_versions WHERE book_id=%s AND version_id=%s",
                         (book_id, version)).fetchone():
         return None
-    pattern = re.compile(r"(?<!\w)" + re.escape(term) + r"(?!\w)", re.IGNORECASE)
     matches, total = [], 0
     # A named cursor bounds memory even for the most frequent word in a long book.
     with conn.transaction(), conn.cursor(name="concordance_blocks") as cursor:
@@ -206,10 +206,10 @@ def word_contexts(conn, book_id, version, term, offset, limit):
                           WHERE book_id=%s AND version_id=%s
                           ORDER BY section_no, block_no""", (book_id, version))
         for row in cursor:
-            for hit in pattern.finditer(row["body"]):
+            for start,end in occurrences(row["body"],term,book.get("language") or "en",match):
                 if offset <= total < offset + limit:
                     matches.append({"section": row["section_no"], "block_no": row["block_no"],
-                                    "start": hit.start(), "end": hit.end(), "text": row["body"]})
+                                    "start": start, "end": end, "surface":row["body"][start:end], "text": row["body"]})
                 total += 1
     return {"book_id": book_id, "version_id": version, "frequency": total, "matches": matches,
             "next_offset": offset + limit if offset + limit < total else None}

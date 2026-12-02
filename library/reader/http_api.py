@@ -67,7 +67,10 @@ def serve(port, host="127.0.0.1"):
                             offset, limit = int(value("offset", 0)), int(value("limit", 20))
                             if not term or len(term) > 100 or offset < 0 or not 1 <= limit <= 100:
                                 raise ValueError("Invalid term or result window")
-                            result = db.word_contexts(conn, book, value("version"), term, offset, limit)
+                            mode = value("match","literal")
+                            if mode not in ("literal","lemma"):
+                                raise ValueError("Unknown match mode")
+                            result = db.word_contexts(conn, book, value("version"), term, offset, limit, mode)
                         else:
                             section, offset, limit = int(value("section", 0)), int(value("offset", 0)), int(value("limit", 30))
                             service.pagination(section, offset, limit)
