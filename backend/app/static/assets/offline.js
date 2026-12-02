@@ -32,7 +32,7 @@
   function owner(){return account.user?.id;}
   async function cached(target){
     if(!owner()||!target.version_id)return null;
-    return operation('readonly',s=>s.get([owner(),target.kind,String(target.id),target.version_id,Number(target.section||0)]));
+    return operation('readonly',s=>s.get([owner(),target.kind,String(target.id),target.version_id,Number(target.section||0)])).catch(()=>null);
   }
   async function downloadCurrent(){
     const loc=LinguaReader.location(), actor=owner();

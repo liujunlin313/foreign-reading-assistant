@@ -21,7 +21,9 @@
     return button;
   }
   async function json(path, method = "GET", payload) {
-    const result = await fetch(api + path, {method, headers: {"Content-Type":"application/json"},
+    const headers = {"Content-Type":"application/json"};
+    if (window.LinguaAccount?.user) headers["X-Lingua-User"] = LinguaAccount.user.id;
+    const result = await fetch(api + path, {method, headers,
       body: payload ? JSON.stringify(payload) : undefined});
     if (!result.ok) {
       const error = await result.json().catch(() => ({}));
@@ -71,7 +73,7 @@
       }
     } catch (error) { if (active === word) other.textContent = error.message; }
   });
-  buttons.append(save, frequency);
+  buttons.append(save, frequency, action("结合原文解释",()=>document.dispatchEvent(new Event("lingua:explain-selection"))));
   card.append(header, gloss, credit, buttons, other);
 
   function closeCard() { active = null; ++selectionRequest; card.hidden = true; }
@@ -126,6 +128,7 @@
   wordButton.textContent = "划词查义";
   wordButton.onclick = () => showLookup(true);
   wordButton.onpointerdown = event => event.preventDefault();
+  window.LinguaWordbook={selection:()=>active,jump};
   document.addEventListener("reader:opened", closeCard);
   document.addEventListener("reader:closed", closeCard);
 

@@ -44,7 +44,8 @@
     };
     const url = API + '/reading/' + encodeURIComponent(mark.id) + '/progress';
     const previous = pendingSaves.get(mark.id) || Promise.resolve();
-    const save = previous.then(() => request(url, {method:'PUT', headers:{'Content-Type':'application/json'},
+    const owner = LinguaAccount.user.id;
+    const save = previous.then(() => request(url, {method:'PUT', headers:{'Content-Type':'application/json','X-Lingua-User':owner},
       body:JSON.stringify(payload), keepalive:true})).catch(() => {
       if (reading?.id === mark.id) byId('readerStatus').textContent = '位置已保留在本机，服务器同步失败。';
     }).finally(() => {
@@ -116,7 +117,7 @@
     const language=state.language || 'en';
     area.lang=language;
     area.dir=/^(ar|fa|he|ur)(-|$)/i.test(language)?'rtl':'auto';
-    byId('readerTitle').dir='auto';byId('saveMaterial').hidden=false;
+    byId('readerTitle').dir='auto';byId('saveMaterial').hidden=false;byId('openInsights').hidden=false;
     byId('shareReading').hidden = false;byId('downloadChapter').hidden=false;
     area.replaceChildren(...rows.map(row => {
       const el = document.createElement('p');
@@ -271,7 +272,7 @@
     show('回答 · 放大阅读');
     chapterBar.hidden = true;
     byId('saveWordBtn').style.display = 'none';
-    byId('saveMaterial').hidden=true;area.lang='zh-CN';area.dir='auto';
+    byId('openInsights').hidden=true;byId('saveMaterial').hidden=true;area.lang='zh-CN';area.dir='auto';
     byId('shareReading').hidden = true;byId('downloadChapter').hidden=true;
     area.replaceChildren(el.querySelector('.markdown-body').cloneNode(true));
     area.scrollTop = 0;
