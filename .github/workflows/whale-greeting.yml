@@ -1,0 +1,22 @@
+name: 小鲸鱼邮局
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  greeting:
+    if: github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Send one greeting
+        env:
+          WHALE_GREETING_TO: ${{ secrets.WHALE_GREETING_TO }}
+          WHALE_SMTP_USER: ${{ secrets.WHALE_SMTP_USER }}
+          WHALE_SMTP_PASSWORD: ${{ secrets.WHALE_SMTP_PASSWORD }}
+          WHALE_SMTP_HOST: ${{ vars.WHALE_SMTP_HOST }}
+          WHALE_SMTP_PORT: ${{ vars.WHALE_SMTP_PORT }}
+        run: python3 .github/scripts/whale_greeting.py
