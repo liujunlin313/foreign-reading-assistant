@@ -1,0 +1,38 @@
+name: Reader update
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install reader dependencies
+        working-directory: backend
+        run: python -m pip install -r requirements.txt
+      - name: Test learning services
+        working-directory: backend
+        run: python -m pytest -q
+  notify:
+    if: ${{ always() && !cancelled() }}
+    needs: backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Send one summary of this push
+        env:
+          WHALE_MAIL_TO: ${{ vars.WHALE_MAIL_TO }}
+          WHALE_SMTP_HOST: ${{ vars.WHALE_SMTP_HOST }}
+          WHALE_SMTP_PORT: ${{ vars.WHALE_SMTP_PORT }}
+          WHALE_SMTP_USER: ${{ secrets.WHALE_SMTP_USER }}
+          WHALE_SMTP_PASSWORD: ${{ secrets.WHALE_SMTP_PASSWORD }}
+          TEST_RESULT: ${{ needs.backend.result }}
+        run: python .github/scripts/push_email.py
