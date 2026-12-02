@@ -7,7 +7,7 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.sqlite import insert
 from app.core.database import SessionLocal
 from app.models.catalog import CatalogJob, PublicArticle
-from app.services import debian_news, editions
+from app.services import debian_news, editions, plos
 from app.services.publication import publish
 
 FEEDS = [(debian_news.SOURCE, lang) for lang in debian_news.LANGUAGES] + [(p, "en") for p in editions.JOURNALS]
@@ -58,12 +58,17 @@ def process(provider, language, limit, interval, *, session_factory=SessionLocal
 
     owned = update(CatalogJob).where(*key, CatalogJob.lease_token == token)
     counts = {"created": 0, "updated": 0, "duplicate": 0}
+    skipped = {}
     try:
         results = editions.search(provider, language, "", limit)
         ids = list(dict.fromkeys(([refresh] if refresh else []) + [item["id"] for item in results]))
         for id in ids:
             # Discovery already fetched the Debian page; explicitly re-check one existing item per run.
-            paper = editions.download(provider, language, id, refresh=(id == refresh))
+            try:
+                paper = editions.download(provider, language, id, refresh=(id == refresh))
+            except plos.IneligibleArticle as exc:
+                skipped[id] = str(exc)
+                continue
             with session_factory.begin() as db:
                 lease = db.execute(owned.values(next_run=int(time.time()) + LEASE_SECONDS))
                 if not lease.rowcount:
@@ -80,5 +85,6 @@ def process(provider, language, limit, interval, *, session_factory=SessionLocal
     with session_factory.begin() as db:
         finished = int(time.time())
         completed = db.execute(owned.values(status="ready", last_success=finished, attempts=0,
-            next_run=finished + interval, lease_token=None, error=None, result={**counts, "refresh_cursor": refresh}))
+            next_run=finished + interval, lease_token=None, error=None,
+            result={**counts, "skipped": skipped, "refresh_cursor": refresh}))
         return "ready" if completed.rowcount else "superseded"

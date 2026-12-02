@@ -10,7 +10,7 @@ from app.core.database import get_db
 from app.models.base import Base
 from app.models.catalog import CatalogJob
 from app.models.entities import Article, ArticleVersion
-from app.services import catalog_jobs, debian_news
+from app.services import catalog_jobs, debian_news, plos
 from app.services.catalog_archive import export_file, load_file
 from app.services.publication import publish
 
@@ -115,3 +115,24 @@ def test_collection_job_retry_and_dedup(db, monkeypatch):
     with factory.begin() as s:
         assert s.get(CatalogJob,key).result["duplicate"] == 1
         assert len(s.scalars(select(ArticleVersion)).all()) == 1
+
+
+def test_ineligible_edition_does_not_block_next_publication(db, monkeypatch):
+    with db.begin():
+        catalog_jobs.initialize(db)
+    factory = sessionmaker(db.get_bind())
+    monkeypatch.setattr(catalog_jobs.editions, "search", lambda *args: [{"id": "PMC1"}, {"id": "PMC2"}])
+
+    def download(provider, language, article_id, **kwargs):
+        if article_id == "PMC1":
+            raise plos.IneligibleArticle("unverified license")
+        return {**paper(), "source_url": plos.source_url(article_id), "source_name": "PLOS Climate",
+                "license_name": "https://creativecommons.org/licenses/by/4.0/"}
+
+    monkeypatch.setattr(catalog_jobs.editions, "download", download)
+    key = ("plos-climate", "en")
+    assert catalog_jobs.process(*key, 2, 3600, session_factory=factory) == "ready"
+    with factory.begin() as s:
+        outcome = s.get(CatalogJob, key).result
+        assert outcome["created"] == 1 and outcome["skipped"] == {"PMC1": "unverified license"}
+        assert s.scalar(select(Article)).source_url == plos.source_url("PMC2")

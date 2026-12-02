@@ -24,6 +24,10 @@ class SourceError(ValueError):
     """Source unavailable, ineligible, or lacking readable text."""
 
 
+class IneligibleArticle(SourceError):
+    """One source record lacks the attribution or license needed for publication."""
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -126,7 +130,7 @@ def parse_article(data: bytes, article_id: str, journal=DEFAULT_JOURNAL) -> dict
     license_url = next((u for u in urls if re.fullmatch(
         r"https?://creativecommons\.org/(?:licenses/by|publicdomain/zero)/\d\.\d/?", u)), "")
     if not license_url:
-        raise SourceError("全文未标明可识别的 CC BY 或 CC0 许可")
+        raise IneligibleArticle("全文未标明可识别的 CC BY 或 CC0 许可")
     title = _text(meta.find("title-group/article-title"))
     paragraphs = [_text(p) for p in root.xpath(
         "body//p[not(ancestor::fig or ancestor::table-wrap or ancestor::boxed-text "
@@ -135,11 +139,14 @@ def parse_article(data: bytes, article_id: str, journal=DEFAULT_JOURNAL) -> dict
     if not title or not content:
         raise SourceError("刊源没有可导入的英文标题或正文")
     authors = []
-    for name in meta.findall("contrib-group/contrib[@contrib-type='author']"):
+    for name in meta.xpath("contrib-group/contrib[@contrib-type='author' or "
+                           "(not(@contrib-type) and parent::contrib-group[@content-type='author'])]"):
         parts = [name.findtext("name/given-names", ""), name.findtext("name/surname", "")]
         author = " ".join(p for p in parts if p) or _text(name.find("collab"))
         if author:
             authors.append(author)
+    if not authors:
+        raise IneligibleArticle("全文缺少可核实的作者署名")
     return {"title": title[:500], "content": content, "author": ", ".join(authors),
             "source_url": source_url(article_id), "source_name": journal[0],
             "source_type": "web", "category": "Science", "language": "en",

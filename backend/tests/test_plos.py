@@ -34,6 +34,16 @@ def test_plos_extracts_readable_body_and_attribution():
     assert paper["license_name"].startswith("https://creativecommons.org/")
 
 
+def test_author_group_does_not_credit_editors():
+    grouped = XML.replace(b'<contrib-group><contrib contrib-type="author">',
+                          b'<contrib-group content-type="author"><contrib>')
+    editor = b'<contrib contrib-type="editor"><name><surname>Editor</surname></name></contrib>'
+    grouped = grouped.replace(b'</contrib-group>', editor + b'</contrib-group>')
+    assert plos.parse_article(grouped, "PMC42")["author"] == "June River"
+    with pytest.raises(plos.IneligibleArticle):
+        plos.parse_article(grouped.replace(b'content-type="author"', b'content-type="editor"'), "PMC42")
+
+
 @pytest.mark.parametrize("replace", [
     (b"/by/", b"/by-nc-nd/"), (b"journal.pone", b"other"), (b"PMC42", b"PMC41"),
 ])
