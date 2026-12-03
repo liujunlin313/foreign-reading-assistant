@@ -29,48 +29,30 @@
 <main class="reading-desk">
 <aside class="desk-shelf" id="shelfPane" aria-label="书架">
   <div class="rail-title"><h2>书架</h2><button class="text-action" id="openImport">＋ 导入</button></div>
+  <form id="catalogForm" class="shelf-controls" role="search" aria-label="查找阅读材料">
+    <div class="query-line"><input class="field" id="catalogQuery" type="search" aria-label="书名、文章名或作者" placeholder="搜书名、文章名或作者" maxlength="150"><button class="primary" type="submit">查找</button></div>
+    <div class="filters-line"><select class="tool-select" id="catalogLanguage" aria-label="语种"><option value="">全部语种</option><option value="en">英语</option></select><select class="tool-select" id="catalogLevel" aria-label="参考难度"><option value="">全部难度</option></select><select class="tool-select" id="catalogTopic" aria-label="外刊主题"><option value="">全部主题</option></select></div>
+  </form>
   <section class="rail-group personal-group">
     <div class="rail-title"><h3>我的书</h3><button class="text-action" id="openSavedShelf">管理收藏</button></div>
     <div id="articles" class="rail-list" aria-live="polite">正在读取书架…</div>
   </section>
   <section class="rail-group explore-group">
     <div class="rail-title"><h3>推荐阅读</h3><button class="text-action" id="openRecommendations">适合我的</button></div>
-    <section class="panel shelf" aria-labelledby="catalogHeading">
-  <div class="panel-head"><h2 class="panel-title" id="catalogHeading">公共外刊书架</h2><span class="muted" id="catalogTotal"></span></div>
-  <form id="catalogForm" class="shelf-search" role="search" aria-label="筛选公共外刊">
-    <label class="difficulty-filter">语种 <select class="tool-select" id="catalogLanguage"><option value="">全部语种</option></select></label>
-    <label class="difficulty-filter">刊源 <select class="tool-select" id="catalogSource"><option value="">全部刊源</option></select></label>
-    <label class="difficulty-filter">主题 <select class="tool-select" id="catalogTopic"><option value="">全部主题</option></select></label>
-    <label class="difficulty-filter">难度 <select class="tool-select" id="catalogLevel"><option value="">全部难度</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label>
-    <input class="field" id="catalogQuery" type="search" aria-label="公共外刊标题" placeholder="搜索标题" maxlength="150">
-    <button class="primary" type="submit">查找</button>
-  </form>
-  <div id="catalogRows" class="find-results"></div>
-  <div class="shelf-pager"><span id="catalogMessage" role="status"></span><button class="soft" id="catalogPrev" disabled>上一页</button><button class="soft" id="catalogNext" disabled>下一页</button></div>
-</section>
-
-    <section class="panel shelf" aria-labelledby="bookHeading">
-  <div class="panel-head"><h2 class="panel-title" id="bookHeading">图书书架</h2><span class="muted">Project Gutenberg</span></div>
-  <form id="bookSearch" class="shelf-search" role="search">
-    <input class="field" type="search" id="bookQuery" placeholder="搜书名或作者" aria-label="搜索书名或作者" maxlength="200">
-    <label class="difficulty-filter">难度 <select class="tool-select" id="bookDifficulty"><option value="">全部</option><option value="1">1 · 入门</option><option value="2">2 · 基础</option><option value="3">3 · 进阶</option><option value="4">4 · 较难</option><option value="5">5 · 高阶</option></select></label><button class="soft" type="submit">查找图书</button>
-  </form>
-  <div class="shelf-list" id="books" aria-label="图书搜索结果"></div>
-  <div class="shelf-pager"><span id="bookStatus" role="status"></span><button type="button" id="previousBooks" class="soft">上一批</button><button type="button" id="nextBooks" class="soft">下一批</button></div>
-</section>
-
-    <section class="panel finder" aria-labelledby="findHeading">
-  <div class="panel-head"><h2 class="panel-title" id="findHeading">按主题找外刊</h2></div>
-  <form id="findForm" class="shelf-search" role="search" aria-label="外刊主题检索">
-    <label class="difficulty-filter">语种 <select class="tool-select" id="editionLanguage"><option value="en">英语</option></select></label><label class="difficulty-filter">刊源 <select class="tool-select" id="editionSource"><option value="plos-one">PLOS ONE</option></select></label>
-    <input id="findQuery" type="search" required maxlength="150" class="field" placeholder="用所选语种输入主题" aria-label="外刊主题">
-    <button class="primary" type="submit">搜索文章</button>
-  </form>
-  <div id="localStatus" class="find-status" role="status"></div><div id="localHits" class="find-results"></div>
-  <button class="soft" type="button" id="onlineSearch" hidden>查询在线刊源</button>
-  <div id="onlineStatus" class="find-status" role="status"></div><div id="onlineHits" class="find-results"></div>
-</section>
-
+    <div class="search-group">
+      <h4>外刊 <span id="catalogTotal"></span></h4>
+      <div id="catalogRows"></div>
+      <div class="shelf-pager"><span id="catalogMessage" role="status"></span><button class="soft" type="button" id="catalogPrev">上一页</button><button class="soft" type="button" id="catalogNext">下一页</button></div>
+    </div>
+    <div class="search-group" id="booksGroup">
+      <h4>图书</h4><div id="books" aria-label="图书搜索结果"></div>
+      <div class="shelf-pager"><span id="bookStatus" role="status"></span><button class="soft" type="button" id="previousBooks">上一页</button><button class="soft" type="button" id="nextBooks">下一页</button></div>
+    </div>
+    <div class="search-group" id="discoveryGroup" hidden>
+      <div id="localStatus" role="status" class="find-status"></div><div id="localHits"></div>
+      <button id="onlineSearch" type="button" class="soft">联网查找外刊</button>
+      <div id="onlineStatus" role="status" class="find-status"></div><div id="onlineHits"></div>
+    </div>
   </section>
 </aside>
 <section class="desk-reading" id="readPane" aria-label="正文">
@@ -117,7 +99,7 @@
   <div class="upload-card"><label class="field-label" for="articleFile">或选择 Word、PDF、TXT 文档（最大 20 MB）</label><input class="field" id="articleFile" type="file" accept=".docx,.pdf,.txt,.text"><button class="soft full" id="uploadBtn" onclick="uploadArticleFile()">上传并阅读</button></div>
   <p id="importStatus" role="status"></p>
 </dialog>
-<dialog class="study-dialog" id="recommendDialog" aria-labelledby="recommendTitle"><header class="study-row"><h2 id="recommendTitle">适合我的文章</h2><button type="button" class="soft" onclick="this.closest('dialog').close()">关闭</button></header><div class="study-actions"><label class="difficulty-filter">目标难度 <select id="recommendTarget"><option value="1">1 · 入门</option><option value="2">2 · 基础</option><option value="3" selected>3 · 进阶</option><option value="4">4 · 较难</option><option value="5">5 · 高阶</option></select></label><label class="difficulty-filter">语种 <select id="recommendLanguage"><option value="">全部</option></select></label></div><p id="recommendStatus" role="status"></p><div id="recommendedArticles"></div></dialog>
+<dialog class="study-dialog" id="recommendDialog" aria-labelledby="recommendTitle"><header class="study-row"><h2 id="recommendTitle">适合我的文章</h2><button type="button" class="soft" onclick="this.closest('dialog').close()">关闭</button></header><div class="study-actions"><label class="difficulty-filter">目标难度 <select id="recommendTarget"><option value="3">进阶</option></select></label><label class="difficulty-filter">语种 <select id="recommendLanguage"><option value="">全部</option></select></label></div><p id="recommendStatus" role="status"></p><div id="recommendedArticles"></div></dialog>
 <dialog class="study-dialog" id="insightsDialog" aria-labelledby="insightsTitle"><header class="study-row"><h2 id="insightsTitle">精读分析</h2><button id="closeInsights" class="soft">关闭</button></header>
 <p id="insightsStatus" role="status"></p><h3>文中关键词</h3><div class="study-actions" id="keywordList"></div>
 <form id="contextForm"><h3>结合原文提问</h3><blockquote dir="auto" id="contextExcerpt"></blockquote><label class="field-label">你的问题<input required maxlength="500" class="field" id="contextQuestion" placeholder="这句话中的代词指什么？"></label><button type="submit" id="contextSubmit" class="primary">解释并标出依据</button></form><div id="contextAnswer" role="status" aria-live="polite"></div></dialog>
@@ -139,7 +121,6 @@ function inlineMd(s){let x=escapeHtml(s);x=x.replace(/`([^`]+)`/g,'<code>$1</cod
 function renderMarkdown(md){const lines=String(md||'').replace(/\r/g,'').split('\n');let out='',para=[],list='',code=false,codeLines=[],table=[];const flushPara=()=>{if(para.length){out+='<p>'+para.map(inlineMd).join('<br>')+'</p>';para=[]}};const flushList=()=>{if(list){out+=`</${list}>`;list=''}};const flushTable=()=>{if(table.length){let rows=table.filter(r=>!/^\s*\|?\s*:?-{3,}/.test(r));if(rows.length){out+='<table>';rows.forEach((r,i)=>{let cells=r.trim().replace(/^\|/,'').replace(/\|$/,'').split('|');out+='<tr>'+cells.map(c=>i===0?'<th>'+inlineMd(c.trim())+'</th>':'<td>'+inlineMd(c.trim())+'</td>').join('')+'</tr>'});out+='</table>'}table=[]}};
 for(let i=0;i<lines.length;i++){let l=lines[i];if(l.trim().startsWith('```')){flushPara();flushList();flushTable();if(code){out+='<pre><code>'+escapeHtml(codeLines.join('\n'))+'</code></pre>';codeLines=[];code=false}else code=true;continue}if(code){codeLines.push(l);continue}if(/^\s*\|.*\|\s*$/.test(l)){flushPara();flushList();table.push(l);continue}else flushTable();if(!l.trim()){flushPara();flushList();continue}let h=l.match(/^(#{1,3})\s+(.+)$/);if(h){flushPara();flushList();out+=`<h${h[1].length}>${inlineMd(h[2])}</h${h[1].length}>`;continue}if(/^\s*(---+|\*\*\*+)\s*$/.test(l)){flushPara();flushList();out+='<hr>';continue}if(/^\s*>/.test(l)){flushPara();flushList();out+='<blockquote>'+inlineMd(l.replace(/^\s*>\s?/,''))+'</blockquote>';continue}let ul=l.match(/^\s*[-*+]\s+(.+)$/),ol=l.match(/^\s*\d+[.)、]\s+(.+)$/);if(ul||ol){flushPara();let t=ul?'ul':'ol';if(list!==t){flushList();list=t;out+=`<${list}>`}out+='<li>'+inlineMd((ul||ol)[1])+'</li>';continue}flushList();para.push(l)}flushPara();flushList();flushTable();if(code)out+='<pre><code>'+escapeHtml(codeLines.join('\n'))+'</code></pre>';return out}
 function addUser(text){const d=document.createElement('div');d.className='msg user';d.textContent=text;document.querySelector('#chatlog').appendChild(d);scrollChat()}
-function addAnswer(text){const d=document.createElement('div');d.className='msg bot';const body=document.createElement('div');body.className='markdown-body';body.innerHTML=renderMarkdown(text);const hint=document.createElement('div');hint.className='read-hint';hint.textContent='点击放大阅读 · 可调整字号与文字颜色';d.append(body,hint);d.onclick=()=>openReader(d);document.querySelector('#chatlog').appendChild(d);scrollChat()}
 function scrollChat(){const c=document.querySelector('#chatlog');c.scrollTop=c.scrollHeight}
 async function request(url,opts={}){
   const headers=new Headers(opts.headers||{}),actor=window.LinguaAccount?.user;

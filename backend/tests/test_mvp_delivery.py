@@ -7,9 +7,11 @@ def test_demo_homepage_is_served(monkeypatch):
     monkeypatch.setattr(main, "init_db", lambda: None)
     with TestClient(main.app) as client:
         response = client.get("/")
+        workspace = client.get("/assets/workspace.js")
     assert response.status_code == 200
     assert "知阅 LinguaFlow" in response.text
-    assert "agent/tasks" in response.text
+    assert 'src="/assets/workspace.js"' in response.text
+    assert workspace.status_code == 200 and "/agent/tasks" in workspace.text
     assert "importArticle" in response.text
 
 
@@ -122,8 +124,11 @@ def test_homepage_contains_markdown_reader_and_single_message_flow(monkeypatch):
     monkeypatch.setattr(main, "init_db", lambda: None)
     with TestClient(main.app) as client:
         html = client.get("/").text
+        workspace = client.get("/assets/workspace.js").text
     assert "function renderMarkdown" in html
     assert "function openReader" in html
     assert "changeFont" in html and "setColor" in html
-    assert "addAnswer(task.message" in html
-    assert "get_steps" not in html
+    assert workspace.count("answerWithCitations({answer:result.message})") == 1
+    assert "body.innerHTML = renderMarkdown(result.answer" in workspace
+    assert "openReader(answer)" in workspace
+    assert "get_steps" not in workspace

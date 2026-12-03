@@ -29,8 +29,8 @@
       const data=await request(API+'/insights/'+loc.kind+'/'+encodeURIComponent(loc.id)+'?'+new URLSearchParams({version:loc.version_id}));
       if(version!==generation)return;
       const parts=[];
-      if(data.difficulty_level)parts.push('材料难度 '+data.difficulty_level+'/5');
-      if(data.personal_difficulty_level)parts.push('对你的预计难度 '+data.personal_difficulty_level+'/5');
+      if(data.difficulty_level)parts.push('材料难度 '+LinguaLevels.label(data.difficulty_level,data.language));
+      if(data.personal_difficulty_level)parts.push('对你的预计难度 '+LinguaLevels.label(data.personal_difficulty_level,data.language));
       if(data.familiarity!=null)parts.push('已记录词掌握率 '+Math.round(data.familiarity*100)+'%');
       if(data.reason)parts.push(data.reason);
       status.textContent=parts.join(' · ');
@@ -63,8 +63,8 @@
         const detail=node('div',''),title=node('strong',item.title);
         title.lang=item.language||'und';
         const levels=[];
-        if(item.difficulty_level!=null)levels.push('材料难度 '+item.difficulty_level+'/5');
-        if(item.personal_difficulty_level!=null)levels.push('对你的预计难度 '+item.personal_difficulty_level+'/5');
+        if(item.difficulty_level!=null)levels.push('材料难度 '+LinguaLevels.label(item.difficulty_level,item.language));
+        if(item.personal_difficulty_level!=null)levels.push('对你的预计难度 '+LinguaLevels.label(item.personal_difficulty_level,item.language));
         detail.append(title,node('p',[item.language,...levels].filter(Boolean).join(' · ')));
         if(item.reason)detail.append(node('p',item.reason));
         row.append(detail,button('开始阅读',()=>{
@@ -78,11 +78,13 @@
   get('openRecommendations').onclick=async()=>{
     if(!await LinguaAccount.ready){LinguaAccount.show();return;}
     const previous=language.value;
-    language.replaceChildren(new Option('全部',''),...Array.from(get('editionLanguage').options,o=>new Option(o.text,o.value)));
+    language.replaceChildren(...Array.from(get('catalogLanguage').options,o=>new Option(o.text,o.value)));
     if([...language.options].some(o=>o.value===previous))language.value=previous;
+    LinguaLevels.update(targetLevel,language.value,false);
     recommendDialog.showModal();void recommend();
   };
-  targetLevel.onchange=language.onchange=recommend;
+  targetLevel.onchange=recommend;
+  language.onchange=()=>{LinguaLevels.update(targetLevel,language.value,false);void recommend();};
   get('openInsights').onclick=open;get('closeInsights').onclick=close;
   document.addEventListener('lingua:explain-selection',open);
   get('contextForm').onsubmit=async event=>{

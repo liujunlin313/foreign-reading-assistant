@@ -6,11 +6,8 @@
   const chapterBar = byId('chapterBar');
   const chapters = byId('bookChapters');
   const PAGE = 30;
-  const SHELF_SIZE = 6;
   let reading = null;
   let requestId = 0;
-  let shelfRequest = 0;
-  let shelfOffset = 0;
   let previousFocus;
   let saveTimer;
   const pendingSaves = new Map();
@@ -298,45 +295,6 @@
     previousFocus?.focus({preventScroll:true});
   }
 
-  async function loadShelf(offset = 0) {
-    const serial = ++shelfRequest;
-    const q = byId('bookQuery').value.trim();
-    const params = new URLSearchParams({q,offset,limit:SHELF_SIZE});
-    const level = byId('bookDifficulty').value;
-    if (level) { params.set('difficulty_min',level); params.set('difficulty_max',level); }
-    const status = byId('bookStatus');
-    const list = byId('books');
-    byId('previousBooks').disabled = byId('nextBooks').disabled = true;
-    list.replaceChildren();
-    status.textContent = '正在查找书籍…';
-    try {
-      const result = await request(API + '/library/books?' + params);
-      if (serial !== shelfRequest) return;
-      shelfOffset = offset;
-      for (const book of result.books) {
-        const button = document.createElement('button');
-        button.className = 'shelf-book';
-        const title = document.createElement('strong');
-        title.textContent = book.title;
-        const authors = document.createElement('span');
-        authors.textContent = [(book.authors || []).join(' · '), book.difficulty_level ? '难度 ' + book.difficulty_level + '/5' : '难度待评估'].filter(Boolean).join(' · ');
-        button.append(title, authors);
-        button.onclick = () => open({kind:'book',id:book.id});
-        list.append(button);
-      }
-      const count = result.books.length;
-      status.textContent = count ? '第 ' + (offset + 1) + '–' + (offset + count) + ' 本' : '没有找到符合条件的书籍。';
-      byId('previousBooks').disabled = offset === 0;
-      byId('nextBooks').disabled = result.next_offset === null || count < SHELF_SIZE;
-    } catch (err) {
-      if (serial === shelfRequest) status.textContent = '书库暂不可用：' + err.message;
-    }
-  }
-
-  byId('bookDifficulty').onchange = () => loadShelf();
-  byId('bookSearch').onsubmit = event => { event.preventDefault(); loadShelf(); };
-  byId('previousBooks').onclick = () => loadShelf(Math.max(0,shelfOffset - SHELF_SIZE));
-  byId('nextBooks').onclick = () => loadShelf(shelfOffset + SHELF_SIZE);
   byId('previousPage').onclick = () => turn(-1);
   byId('nextPage').onclick = () => turn(1);
   chapters.onchange = () => navigate(Number(chapters.value), 0);
@@ -348,5 +306,4 @@
   window.addEventListener('pagehide',saveToServer);
   window.LinguaReader = {open, location, close, answer, setStyle};
   setStyle();
-  loadShelf();
 })();

@@ -2,145 +2,91 @@
   'use strict';
   const get = id => document.getElementById(id);
   const onlineButton = get('onlineSearch');
-  let revision = 0;
-  let query = '';
-  const languages=get('editionLanguage'),sources=get('editionSource');
-  let catalogue=null;
-  function updateSources(){
-    const options=(catalogue?.sources||[]).filter(s=>!s.languages || s.languages.includes(languages.value));
-    if(options.length)sources.replaceChildren(...options.map(s=>new Option(s.name,s.id)));
+  let revision = 0, filters = {}, currentLanguage = 'en';
+  function button(text, run, className='soft') {
+    const b=document.createElement('button'); b.type='button'; b.className=className;
+    b.textContent=text; b.onclick=run; return b;
   }
-  async function editions(){
-    try{
-      catalogue=await request(API+'/editions/languages');
-      languages.replaceChildren(...catalogue.languages.map(l=>new Option(l.name,l.code)));
-      languages.value='en';updateSources();
-    }catch{ /* The English journal remains available through its original catalogue. */ }
-  }
-  function resetResults(){
-    revision++;get('localHits').replaceChildren();get('onlineHits').replaceChildren();
-    get('onlineStatus').textContent='';get('localStatus').textContent='';onlineButton.hidden=true;
-  }
-  languages.onchange=()=>{updateSources();resetResults();};sources.onchange=resetResults;
-  void editions();
-
   function row(title, detail) {
-    const card = document.createElement('div');
-    card.className = 'find-hit';
-    const text = document.createElement('div');
-    const heading = document.createElement('strong');
-    heading.textContent = title;heading.dir='auto';
-    const meta = document.createElement('p');
-    meta.textContent = detail || '';
-    text.append(heading, meta);
-    card.append(text);
-    return card;
+    const card = document.createElement('article'); card.className='material-row';
+    const head = document.createElement('strong'); head.textContent=title; head.dir='auto';
+    const meta = document.createElement('p'); meta.textContent=detail; meta.className='find-feedback'; meta.dir='auto';
+    card.append(head,meta); return card;
   }
-
-  function action(text, fn) {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'soft';
-    button.textContent = text;
-    button.onclick = fn;
-    return button;
-  }
-
-  function sourceLink(url) {
-    if (!/^https?:\/\//i.test(url || '')) return;
-    const a = document.createElement('a');
-    a.href = url;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.textContent = '来源原文';
-    return a;
-  }
-
-  async function online(serial) {
-    onlineButton.disabled = true;
-    get('onlineHits').replaceChildren();
-    get('onlineStatus').textContent = '正在查询在线刊源…';
+  async function acquire(item, btn, status, serial) {
+    if (!LinguaAccount.user) { LinguaAccount.show(); return; }
+    btn.disabled=true; status.textContent='正在获取正文…';
     try {
-      const params=new URLSearchParams({q:query,language:languages.value,source:sources.value});
-      const data = await request(API + (catalogue?'/editions/search?':'/periodicals/search?') + params);
+      const saved=await request(API+'/editions/acquire',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({source:item.source,language:item.language,id:item.id})});
+      if (!saved.article_id) throw Error('刊源没有返回可读正文');
       if (serial !== revision) return;
-      const hits = data.items || [];
-      get('onlineStatus').textContent = hits.length ? '在线刊源 · ' + hits.length + ' 个结果' : '在线刊源也没有找到该主题，请尝试该语种的其他关键词。';
-      if (data.scope) get('onlineStatus').textContent += ' · ' + data.scope;
-      for (const item of hits) {
-        const card = row(item.title, [item.source_name||item.source,item.author,item.published_at?.slice(0,10)].filter(Boolean).join(' · '));
-        const link = sourceLink(item.url);
-        if (link) card.firstElementChild.append(link);
-        const btn = action('获取并阅读', () => acquire(item,btn,status,serial));
-        const status = document.createElement('span');
-        status.className = 'find-feedback';
-        status.setAttribute('role','status');
-        card.append(btn,status);
+      const target={kind:'article',id:saved.article_id,language:item.language,source_url:item.url,source_name:item.source_name};
+      status.textContent='已存入本机'; btn.textContent='打开阅读'; btn.onclick=()=>LinguaReader.open(target);
+      void loadArticles(); await LinguaReader.open(target);
+    } catch (error) {
+      if (serial===revision) { status.textContent='获取失败：'+error.message; btn.textContent='重试获取'; }
+    } finally { btn.disabled=false; }
+  }
+  async function online() {
+    const serial=revision;
+    onlineButton.disabled=true;
+    get('onlineHits').replaceChildren(); get('onlineStatus').textContent='正在查询可用刊源…';
+    try {
+      const catalogue=await request(API+'/editions/languages');
+      if (serial!==revision) return;
+      const sources=catalogue.sources.filter(s=>s.languages.includes(currentLanguage));
+      if (!sources.length) throw Error('当前语种暂无在线刊源');
+      const result=await Promise.allSettled(sources.map(async source=>{
+        const params=new URLSearchParams({q:filters.q,language:currentLanguage,source:source.id,limit:4});
+        const data=await request(API+'/editions/search?'+params);
+        return data.items.map(item=>({...item,source:source.id,source_name:item.source_name||source.name,language:item.language||currentLanguage}));
+      }));
+      if (serial!==revision) return;
+      const ok=result.filter(r=>r.status==='fulfilled');
+      if (!ok.length) throw Error('所有刊源均未响应，请稍后重试');
+      const items=ok.flatMap(r=>r.value), unique=new Map(items.map(i=>[i.source+':'+i.id,i]));
+      const failures=result.length-ok.length;
+      get('onlineStatus').textContent=(unique.size?'在线结果 · '+unique.size+' 篇':'没有找到匹配外刊。')
+        +(failures?' · '+failures+' 个刊源暂不可用':'');
+      for (const item of unique.values()) {
+        const card=row(item.title,[item.source_name,item.published_at?.slice(0,10)].filter(Boolean).join(' · '));
+        const state=document.createElement('span'); state.className='find-feedback'; state.setAttribute('role','status');
+        const fetchButton=button('获取并阅读',()=>acquire(item,fetchButton,state,serial)); card.append(fetchButton,state);
+        if (/^https?:\/\//i.test(item.url||'')) {
+          const source=document.createElement('a'); source.href=item.url; source.target='_blank'; source.rel='noopener noreferrer';
+          source.textContent=' 来源原文'; card.append(source);
+        }
         get('onlineHits').append(card);
       }
-    } catch (err) {
-      if (serial === revision) get('onlineStatus').textContent = '在线检索失败：' + err.message;
-    } finally {
-      if (serial === revision) {
-        onlineButton.disabled = false;
-        onlineButton.textContent = '重新查询在线刊源';
-      }
-    }
+    } catch(error) { if(serial===revision)get('onlineStatus').textContent='在线检索失败：'+error.message; }
+    finally { if(serial===revision)onlineButton.disabled=false; }
   }
-
-  async function acquire(item, btn, status, serial) {
-    btn.disabled = true;
-    status.textContent = '正在获取正文并入库…';
+  async function update(event) {
+    const serial=++revision; filters=event.detail;
+    const active=Boolean(filters.q) && !filters.topic;
+    get('discoveryGroup').hidden=!active; onlineButton.disabled=false;
+    get('onlineHits').replaceChildren(); get('localHits').replaceChildren();
+    get('onlineStatus').textContent=get('localStatus').textContent='';
+    if (!active) return;
+    currentLanguage=filters.language || 'en';
+    const label=[...get('catalogLanguage').options].find(o=>o.value===currentLanguage)?.text || '英语';
+    onlineButton.textContent='联网查找'+label+'外刊';
+    if (!LinguaAccount.user) return;
+    const params=new URLSearchParams({q:filters.q,limit:5});
+    if(filters.language)params.set('language',filters.language);
+    if(filters.difficulty){params.set('difficulty_min',filters.difficulty);params.set('difficulty_max',filters.difficulty);}
     try {
-      const saved = await request(API + (catalogue?'/editions/acquire':'/periodicals/acquire'), {method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({id:item.id,prefer_local:true,source:item.source||sources.value,language:item.language||languages.value})});
-      if (!saved.article_id) throw Error(saved.message || '刊源未返回可读正文');
-      if (serial !== revision) return;
-      const target = {kind:'article',id:saved.article_id,source_url:item.url,source_name:item.source_name||item.source,language:item.language||languages.value};
-      status.textContent = saved.status === 'local' ? '已打开本机保存的版本' : saved.status === 'duplicate' ? '本机已有此版本' : saved.status === 'updated' ? '已保存更新版本' : '已存入本机文章库';
-      btn.textContent = '打开文章';
-      btn.onclick = () => LinguaReader.open(target);
-      loadArticles();
-      await LinguaReader.open(target);
-    } catch (err) {
-      if (serial !== revision) return;
-      status.textContent = '获取失败：' + err.message;
-      btn.textContent = '重试获取';
-    } finally { btn.disabled = false; }
-  }
-
-  async function search(event) {
-    event.preventDefault();
-    query = get('findQuery').value.trim();
-    if (!query) return;
-    const serial = ++revision;
-    get('localHits').replaceChildren();
-    get('onlineHits').replaceChildren();
-    get('onlineStatus').textContent = '';
-    get('localStatus').textContent = '正在检索本机文章库…';
-    onlineButton.hidden = true;
-    onlineButton.textContent = '查询在线刊源';
-    try {
-      const found = await request(API + '/articles/search?' + new URLSearchParams({q:query,language:languages.value,limit:8}));
-      if (serial !== revision) return;
-      const articles = found.articles || [];
-      get('localStatus').textContent = articles.length ? '本机文章库 · ' + articles.length + ' 个结果' : '本机没有找到匹配文章。';
-      for (const a of articles) {
-        const card = row(a.title, a.paragraphs?.[0]?.slice(0,160) || a.source_name);
-        card.append(action('打开阅读', () => LinguaReader.open({kind:'article',...a})));
-        get('localHits').append(card);
+      const result=await request(API+'/articles/search?'+params);
+      if(serial!==revision)return;
+      const matches=result.articles.filter(item=>item.paragraphs?.length);
+      if(matches.length)get('localStatus').textContent='正文匹配';
+      for(const item of matches) {
+        const card=row(item.title,item.paragraphs[0].slice(0,110));
+        card.append(button('阅读',()=>LinguaReader.open({kind:'article', ...item}))); get('localHits').append(card);
       }
-      onlineButton.hidden = false;
-      onlineButton.disabled = false;
-      if (!articles.length) await online(serial);
-    } catch (err) {
-      if (serial !== revision) return;
-      get('localStatus').textContent = '本机检索失败：' + err.message;
-      onlineButton.disabled = false;
-      onlineButton.hidden = false;
-    }
+    }catch(error){if(serial===revision)get('localStatus').textContent='正文检索失败：'+error.message;}
   }
-
-  get('findForm').onsubmit = search;
-  onlineButton.onclick = () => online(revision);
+  document.addEventListener('desk:search',update);
+  onlineButton.onclick=online;
 })();

@@ -1,75 +1,106 @@
 (() => {
   'use strict';
   const get = id => document.getElementById(id);
-  const language = get('catalogLanguage'), source = get('catalogSource'), level = get('catalogLevel');
-  const topic = get('catalogTopic');
-  const rows = get('catalogRows'), message = get('catalogMessage');
-  const previous = get('catalogPrev'), next = get('catalogNext');
-  const pageSize = 5;
-  let offset = 0, serial = 0;
+  const language = get('catalogLanguage'), topic = get('catalogTopic'), level = get('catalogLevel');
+  const PAGE = 4;
+  let articlePage = 0, bookPage = 0, articleJob = 0, bookJob = 0;
+  let languages = [];
+  const filters = () => ({
+    q:get('catalogQuery').value.trim(), language:language.value, difficulty:level.value, topic:topic.value
+  });
 
-  function options(select, first, values) {
-    const selected = select.value;
-    select.replaceChildren(new Option(first,''), ...values.map(([value,label]) => new Option(label, value)));
-    if ([...select.options].some(option => option.value === selected)) select.value = selected;
+  function setOptions(select, first, values) {
+    const current = select.value;
+    select.replaceChildren(new Option(first,''), ...values.map(([id, name]) => new Option(name,id)));
+    if ([...select.options].some(o => o.value === current)) select.value = current;
+  }
+  function render(item, type) {
+    const row = document.createElement('article'); row.className = 'material-row';
+    const title = document.createElement('button'); title.type = 'button'; title.className = 'material-title';
+    title.textContent = item.title; title.dir = 'auto'; title.lang = item.language || 'und';
+    title.onclick = () => LinguaReader.open({kind:type, id:item.id, language:item.language, source_url:item.source_url});
+    const meta = document.createElement('div'); meta.className = 'material-meta';
+    const lang = [...language.options].find(o => o.value === item.language)?.text || item.language;
+    const details = document.createElement('span');
+    details.textContent = [lang,LinguaLevels.label(item.difficulty_level, item.language),
+      type === 'book' ? (item.authors || []).join('、') : item.topic_name].filter(Boolean).join(' · ');
+    const add = document.createElement('button'); add.type = 'button'; add.className = 'text-action';
+    add.textContent = '收藏'; add.setAttribute('aria-label','收藏 ' + item.title);
+    add.onclick = () => LinguaShelf.save({...item,kind:type});
+    meta.append(details, add); row.append(title,meta); return row;
   }
 
-  function render(item, names) {
-    const row = document.createElement('article');
-    row.className = 'find-hit';
-    const copy = document.createElement('div'), title = document.createElement('strong');
-    title.textContent = item.title; title.dir = 'auto'; title.lang = item.language;
-    const meta = document.createElement('p');
-    meta.textContent = [names.get(item.language), item.topic_name, item.source_name, item.published_at?.slice(0,10),
-      item.difficulty_level && '难度 ' + item.difficulty_level + '/5'].filter(Boolean).join(' · ');
-    const summary = document.createElement('p');
-    summary.lang = item.language; summary.dir = 'auto'; summary.textContent = item.summary;
-    copy.append(title, meta, summary);
-    const read = document.createElement('button');
-    read.type = 'button'; read.className = 'soft'; read.textContent = '阅读';
-    read.setAttribute('aria-label', '阅读 ' + item.title);
-    read.onclick = () => LinguaReader.open({kind:'article', id:item.id, language:item.language, source_url:item.source_url});
-    const save = document.createElement('button');
-    save.type = 'button'; save.className = 'soft'; save.textContent = '收藏';
-    save.setAttribute('aria-label', '收藏 ' + item.title);
-    save.onclick = () => window.LinguaShelf.save(item);
-    const actions = document.createElement('div');
-    actions.className = 'catalog-actions'; actions.append(read, save);
-    row.append(copy, actions);
-    return row;
-  }
-
-  async function load() {
-    const requestId = ++serial;
-    const params = new URLSearchParams({offset,limit:pageSize});
-    const filters = {language:language.value, provider:source.value, topic:topic.value, difficulty:level.value, q:get('catalogQuery').value.trim()};
-    for (const [key,value] of Object.entries(filters)) if (value) params.set(key,value);
-    previous.disabled = next.disabled = true;
-    message.textContent = '正在读取公共书架…';
+  async function articles() {
+    const serial = ++articleJob;
+    const params = new URLSearchParams({offset:articlePage,limit:PAGE});
+    for (const [key,value] of Object.entries(filters())) if (value) params.set(key,value);
+    const before = get('catalogPrev'), after = get('catalogNext'), status = get('catalogMessage');
+    before.disabled = after.disabled = true;
+    status.textContent = '正在读取外刊…';
     try {
-      const data = await request(API + '/catalog?' + params);
-      if (requestId !== serial) return;
-      const names = new Map(data.languages.map(item => [item.code,item.name]));
-      if (!offset && data.items.length) window.LinguaDesk.featureArticle(data.items[0], names.get(data.items[0].language));
-      options(language, '全部语种', [...names]);
-      options(topic, '全部主题', data.topics.map(item => [item.id,item.name]));
-      options(source, '全部刊源', data.sources.map(item => [item.id,item.name]));
-      rows.replaceChildren(...data.items.map(item => render(item,names)));
-      get('catalogTotal').textContent = data.total + ' 篇';
-      message.textContent = data.total ? (offset + 1) + '–' + (offset + data.items.length) + ' / ' + data.total :
-        (Object.values(filters).some(Boolean) ? '没有匹配的文章，可更换语种或清除筛选。' : '公共书架还没有文章。');
-      previous.disabled = offset === 0;
-      next.disabled = offset + data.items.length >= data.total;
+      const data = await request(API+'/catalog?'+params);
+      if (serial !== articleJob) return;
+      const names = new Map([...languages,...data.languages].map(item=>[item.code,item.name]));
+      setOptions(language,'全部语种',[...names]);
+      setOptions(topic,'全部主题',data.topics.map(item=>[item.id,item.name]));
+      get('catalogTotal').textContent = '· ' + data.total + ' 篇';
+      get('catalogRows').replaceChildren(...data.items.map(item=>render(item,'article')));
+      if (!articlePage) LinguaDesk.featureArticle(data.items[0], names.get(data.items[0]?.language));
+      status.textContent = data.items.length ? (articlePage+1)+'–'+(articlePage+data.items.length)+' / '+data.total : '没有匹配的外刊。';
+      before.disabled = articlePage === 0; after.disabled = articlePage+data.items.length>=data.total;
     } catch (error) {
-      if (requestId !== serial) return;
-      rows.replaceChildren(); get('catalogTotal').textContent = '';
-      message.textContent = '读取失败：' + error.message;
+      if (serial !== articleJob) return;
+      get('catalogRows').replaceChildren(); get('catalogTotal').textContent = '';
+      status.textContent = '读取失败：'+error.message;
     }
   }
-  const reset = () => { offset = 0; void load(); };
-  get('catalogForm').onsubmit = event => { event.preventDefault(); reset(); };
-  for (const select of [language,source,topic,level]) select.onchange = reset;
-  previous.onclick = () => { offset = Math.max(0,offset-pageSize); void load(); };
-  next.onclick = () => { offset += pageSize; void load(); };
-  void load();
+  async function books() {
+    const serial = ++bookJob, f = filters();
+    get('booksGroup').hidden = Boolean(f.topic);
+    if (f.topic) return;
+    const params = new URLSearchParams({q:f.q,offset:bookPage,limit:PAGE});
+    if (f.language) params.set('language', f.language);
+    if (f.difficulty) { params.set('difficulty_min',f.difficulty); params.set('difficulty_max',f.difficulty); }
+    const before=get('previousBooks'), after=get('nextBooks'), status=get('bookStatus');
+    before.disabled = after.disabled = true; status.textContent='正在查找图书…';
+    try {
+      const result = await request(API+'/library/books?'+params);
+      if (serial !== bookJob) return;
+      get('books').replaceChildren(...result.books.map(item=>render(item,'book')));
+      status.textContent = result.books.length ? '第 '+(bookPage+1)+'–'+(bookPage+result.books.length)+' 本' : '没有匹配的图书。';
+      before.disabled = bookPage===0; after.disabled = result.next_offset==null;
+    } catch (error) {
+      if (serial === bookJob) { get('books').replaceChildren(); status.textContent='读取失败：'+error.message; }
+    }
+  }
+  function search() {
+    articlePage=0; bookPage=0;
+    void articles(); void books();
+    document.dispatchEvent(new CustomEvent('desk:search',{detail:filters()}));
+  }
+  async function init() {
+    try {
+      const list = await request(API+'/editions/languages');
+      languages = list.languages;
+      const names = new Map([...language.options].filter(o=>o.value).map(o=>[o.value,o.text]));
+      for (const item of languages) names.set(item.code,item.name);
+      setOptions(language,'全部语种',[...names]);
+    } catch { /* The local catalogue also supplies available language options. */ }
+  }
+  get('catalogForm').onsubmit=event=>{ event.preventDefault(); search(); };
+  language.onchange=()=>{ LinguaLevels.update(level,language.value); search(); };
+  level.onchange=()=>{
+    if (level.value.startsWith('en:')) {
+      const value=level.value.slice(3);
+      language.value='en'; LinguaLevels.update(level,'en'); level.value=value;
+    }
+    search();
+  };
+  topic.onchange=search;
+  get('catalogPrev').onclick=()=>{ articlePage=Math.max(0,articlePage-PAGE); void articles(); };
+  get('catalogNext').onclick=()=>{ articlePage+=PAGE; void articles(); };
+  get('previousBooks').onclick=()=>{ bookPage=Math.max(0,bookPage-PAGE); void books(); };
+  get('nextBooks').onclick=()=>{ bookPage+=PAGE; void books(); };
+  LinguaLevels.update(level,'');
+  void init(); search();
 })();

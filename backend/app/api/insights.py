@@ -82,7 +82,7 @@ def personalize(db, user, lang, level, version_id, keywords):
     if personal_level is None:
         reason += "重合词少于三个时，推荐采用材料基础难度。"
     else:
-        reason += f"结合这些词的掌握情况，个人预计难度为 {personal_level}/5。"
+        reason += "已结合这些词的掌握情况估算个人难度。"
     return {"version_id": version_id, "language": lang, "difficulty_level": level,
             "personal_difficulty_level": personal_level, "familiarity": familiarity,
             "reason": reason, "keywords": ranked[:12]}

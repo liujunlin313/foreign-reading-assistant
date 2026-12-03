@@ -142,16 +142,16 @@ def find_local(conn, query, limit=12):
         """, (key, key + " %", f"%{key}%", f"%{key}%", f"%{key}%", limit)).fetchall()
 
 
-def bookshelf(conn, query, offset, limit, minimum=0, maximum=5):
+def bookshelf(conn, query, offset, limit, minimum=0, maximum=5, language=""):
     key = normalize(query)
     numeric_id = int(key) if key.isascii() and key.isdigit() and len(key) <= 9 else 0
     rows = conn.execute(f"""
         SELECT {BOOK_FIELDS}, d.difficulty_level, d.difficulty_detail FROM books
         LEFT JOIN book_difficulty d ON d.book_id=books.id AND d.version_id=books.current_version
-        WHERE coalesce(d.difficulty_level,0) BETWEEN %s AND %s AND (%s = '' OR id = %s OR normalized_title LIKE %s OR normalized_authors LIKE %s)
+        WHERE (%s = '' OR books.language = %s) AND coalesce(d.difficulty_level,0) BETWEEN %s AND %s AND (%s = '' OR id = %s OR normalized_title LIKE %s OR normalized_authors LIKE %s)
         ORDER BY (normalized_title = %s) DESC, downloads DESC, id
         LIMIT %s OFFSET %s
-        """, (minimum, maximum, key, numeric_id, f"%{key}%", f"%{key}%", key, limit + 1, offset)).fetchall()
+        """, (language, language, minimum, maximum, key, numeric_id, f"%{key}%", f"%{key}%", key, limit + 1, offset)).fetchall()
     return {"books": rows[:limit], "next_offset": offset + limit if len(rows) > limit else None}
 
 

@@ -30,6 +30,28 @@ async function completeImport(item) {
   await LinguaReader.open({kind:'article', id:item.id || item.article_id});
 }
 
+const LinguaLevels = {
+  general: ['入门','基础','进阶','提高','挑战'],
+  english: ['基础阅读','四级参考 (CET-4)','六级参考 (CET-6)','专四参考 (TEM-4)','专八参考 (TEM-8)'],
+  label(value, language) {
+    const labels = language === 'en' ? this.english : this.general;
+    return labels[Number(value)-1] || '难度待评估';
+  },
+  update(select, language, includeAll=true) {
+    const previous = select.value || (includeAll ? '' : '3');
+    const labels = language === 'en' ? this.english : this.general;
+    select.replaceChildren(...(includeAll ? [new Option('全部难度','')] : []),
+      ...labels.map((name,i)=>new Option(name,i+1)));
+    if (!language && includeAll) {
+      const group = document.createElement('optgroup');
+      group.label = '按英语考试参考筛选';
+      group.append(...this.english.slice(1).map((name,i)=>new Option(name,'en:'+(i+2))));
+      select.append(group);
+    }
+    if ([...select.options].some(o=>o.value===previous)) select.value=previous;
+  }
+};
+
 let personalRequest = 0;
 async function loadArticles() {
   const serial = ++personalRequest;
@@ -55,7 +77,13 @@ async function loadArticles() {
 document.addEventListener('shelf:changed', loadArticles);
 
 function featureArticle(item, languageName) {
-  if (!item) return;
+  if (!item) {
+    element('featureMeta').textContent = '';
+    element('featureTitle').textContent = '从书架开始阅读';
+    element('featureExcerpt').textContent = '选择一本书或一篇外刊，即可在这里阅读正文。';
+    element('featureRead').hidden = true;
+    return;
+  }
   const title = element('featureTitle'), excerpt = element('featureExcerpt');
   title.textContent = item.title; excerpt.textContent = item.summary;
   title.lang = excerpt.lang = item.language || 'und';
@@ -95,6 +123,9 @@ function answerWithCitations(result) {
   const body = document.createElement('div'); body.className = 'markdown-body';
   body.innerHTML = renderMarkdown(result.answer || '没有收到回答。');
   answer.append(body);
+  const enlarge = document.createElement('button');
+  enlarge.type = 'button'; enlarge.className = 'soft'; enlarge.textContent = '放大阅读';
+  enlarge.onclick = () => openReader(answer); answer.append(enlarge);
   for (const [index, ref] of (result.citations || []).entries()) {
     const jump = document.createElement('button');
     jump.type = 'button'; jump.className = 'soft'; jump.textContent = '原文依据 ' + (index+1);
