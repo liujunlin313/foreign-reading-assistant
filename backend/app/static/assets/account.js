@@ -8,13 +8,14 @@
   const actions = document.getElementById('accountActions');
   const forms = {
     login: ['登录','进入工作台','/auth/login',['username','password']],
-    register: ['创建账号','创建并登录','/auth/register',['username','password','claim_code']],
+    register: ['创建账号','创建并登录','/auth/register',['username','password']],
+    claim: ['认领旧电脑书库','激活并进入旧书库','/auth/register',['username','password','claim_code']],
     bind: ['绑定邮箱','发送验证码','/auth/email/request',['email','password']],
     verify: ['验证邮箱','确认绑定','/auth/email/verify',['email','code']],
     reset: ['找回密码','发送验证码','/auth/password/request',['email']],
     confirm: ['重置密码','保存新密码','/auth/password/reset',['email','code','new_password']]
   };
-  const captions = {username:'用户名',password:'密码',claim_code:'原电脑数据认领码（选填）',email:'邮箱',code:'邮件中的 8 位验证码',new_password:'新密码'};
+  const captions = {username:'用户名',password:'密码',claim_code:'原电脑生成的书库认领码',email:'邮箱',code:'邮件中的 8 位验证码',new_password:'新密码'};
   let user = null, mode = 'login', email = '', smtp = false;
   function node(tag, value) {
     const el = document.createElement(tag);
@@ -34,6 +35,7 @@
       document.getElementById('accountTitle').textContent='账号设置';
       fields.append(node('p',user.username),node('p',user.email || '尚未绑定恢复邮箱'));
       action(user.email?'更换绑定邮箱':'绑定邮箱',()=>panel('bind'));
+      action('认领旧电脑书库',()=>panel('claim'));
       action('退出登录',logout);
       return;
     }
@@ -41,18 +43,21 @@
     document.getElementById('accountTitle').textContent=heading; submit.textContent=CTA;
     for(const name of names){
       const label=node('label',captions[name]), input=document.createElement('input');
-      label.className='field-label'; input.className='field'; input.name=name; input.required=name!=='claim_code';
+      label.className='field-label'; input.className='field'; input.name=name; input.required=true;
       input.type=name==='email'?'email':name.includes('password')?'password':'text';
-      input.autocomplete={email:'email',username:'username',code:'one-time-code',password:next==='register'?'new-password':'current-password',new_password:'new-password'}[name]||'off';
+      const creating = ['register','claim'].includes(next);
+      input.autocomplete={email:'email',username:'username',code:'one-time-code',password:creating?'new-password':'current-password',new_password:'new-password'}[name]||'off';
       if(name==='email') input.value=email;
       if(name==='code'){input.inputMode='numeric';input.pattern='[0-9]{8}';}
-      if((next==='register' && name==='password') || name==='new_password') input.minLength=10;
-      if(next==='register'&&name==='username'){input.minLength=3;input.maxLength=40;}
+      if((creating && name==='password') || name==='new_password') input.minLength=10;
+      if(creating&&name==='username'){input.minLength=3;input.maxLength=40;}
       label.append(input);fields.append(label);
     }
     if(next==='register') fields.append(node('small','密码至少 10 个字符。绑定邮箱后可找回密码。'));
+    if(next==='claim') fields.append(node('small','为旧书库设置独立的用户名和密码。成功后将切换到原书库账号。'));
     if(['bind','reset'].includes(next)&&!smtp) state.textContent='本站尚未配置发信服务。请联系管理员启用邮件投递。';
-    if(next==='login'){action('创建账号',()=>panel('register'));action('忘记密码',()=>panel('reset'));}
+    if(next==='login'){action('创建账号',()=>panel('register'));action('忘记密码',()=>panel('reset'));action('认领旧书库',()=>panel('claim'));}
+    if(next==='claim')action('返回',()=>panel(user?'manage':'login'));
     if(['register','reset','confirm'].includes(next))action('返回登录',()=>panel('login'));
     if(next==='verify')action('重新发码',()=>panel('bind'));
     if(next==='confirm')action('重新发码',()=>panel('reset'));
@@ -65,6 +70,7 @@
     const prefix='lingua.user.'+id+'.';
     for(const k of Object.keys(localStorage)) if(k.startsWith(prefix)) localStorage.removeItem(k);
     sessionStorage.removeItem('lingua.session');
+    sessionStorage.removeItem('lingua.welcomed.'+id);
     await window.LinguaOffline?.clearUser(id).catch(()=>{});
   }
   async function call(path,payload){
@@ -90,7 +96,10 @@
     submit.disabled=true;state.textContent='';
     try{
       const result=await call(forms[mode][2],payload);
-      if(mode==='login'||mode==='register'){
+      if(['login','register','claim'].includes(mode)){
+        if(user && user.id!==result.user.id)await clearAccount(user.id);
+        sessionStorage.removeItem('lingua.welcomed.'+result.user.id);
+        sessionStorage.removeItem('lingua.guest-browsing');
         localStorage.setItem('lingua.actor',result.user.id);
         location.reload();
       }else if(mode==='bind'||mode==='reset'){
@@ -106,13 +115,14 @@
   function save(key,value){if(key)localStorage.setItem(key,JSON.stringify(value));}
   async function boot(){
     const last=localStorage.getItem('lingua.actor');
+    let verified=false;
     try{
       const response=await fetch(API+'/auth/me',{cache:'no-store'});
       if(!response.ok){
-        await clearAccount(last);localStorage.setItem('lingua.actor','');
         throw Error('无法核实账号');
       }
       const me=await response.json();user=me.user;smtp=me.email_delivery_configured;
+      verified=true;
       if(last&&last!==user?.id)await clearAccount(last);
       if(user){sessionStorage.setItem('lingua.session',JSON.stringify(user));
         save('lingua.user.'+user.id+'.offline-auth',{user,until:Date.now()+86400000});}
@@ -122,6 +132,10 @@
       if(offline?.until>Date.now() && offline.user?.id===last && localStorage.getItem('lingua.actor')===last)user=offline.user;
     }
     button.textContent=user?user.username+' · 账号':'登录 / 注册';
+    if(verified && !user && !sessionStorage.getItem('lingua.guest-browsing')){
+      show();
+      dialog.addEventListener('close',()=>sessionStorage.setItem('lingua.guest-browsing','1'),{once:true});
+    }
     document.dispatchEvent(new CustomEvent('lingua:identity',{detail:user}));
     return user;
   }

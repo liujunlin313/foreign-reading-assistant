@@ -20,6 +20,21 @@ def signup(client, name, **extra):
     return client.post("/api/v1/auth/register", json={"username": name, "password": "private-password1", **extra})
 
 
+def test_hotspot_sessions_are_host_scoped_and_https_writes_are_same_origin(account_app):
+    site = "https://192.168.17.2:8443"
+    credentials = {"username": "hotspot-reader", "password": "private-password1"}
+    with TestClient(account_app, base_url=site) as pc, TestClient(account_app, base_url=site) as phone:
+        response = pc.post("/api/v1/auth/register", headers={"Origin": site}, json=credentials)
+        assert response.status_code == 201
+        cookie = response.headers["set-cookie"].lower()
+        assert "httponly" in cookie and "secure" in cookie and "domain=" not in cookie
+        assert pc.get("/api/v1/auth/me").json()["user"]["username"] == "hotspot-reader"
+        assert pc.get("https://192.168.17.3:8443/api/v1/auth/me").json()["user"] is None
+        assert phone.get("/api/v1/auth/me").json()["user"] is None
+        assert phone.post("/api/v1/auth/login", headers={"Origin": site}, json=credentials).status_code == 200
+        assert phone.post("/api/v1/auth/logout", headers={"Origin": "http://192.168.17.2:8443"}).status_code == 403
+
+
 def test_claim_requires_a_local_code_and_is_single_use(account_app, db):
     db.add(User(id=settings.default_user_id, username="local"))
     db.commit()

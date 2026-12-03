@@ -99,7 +99,12 @@ def register(payload: Register, request: Request, response: Response, db: Sessio
     security.budget(db, "register:" + ip(request), 15, 600)
     try:
         if payload.claim_code:
-            security.consume_challenge(db, "claim:" + settings.default_user_id, payload.claim_code)
+            try:
+                security.consume_challenge(db, "claim:" + settings.default_user_id, payload.claim_code)
+            except HTTPException as exc:
+                if exc.status_code == 400:
+                    raise HTTPException(400, "书库认领码无效或已过期，请在原电脑重新生成") from exc
+                raise
             user = db.get(User, settings.default_user_id)
             if not user or db.get(AccountCredential, user.id):
                 raise HTTPException(409, "原书库账号已认领或不存在")

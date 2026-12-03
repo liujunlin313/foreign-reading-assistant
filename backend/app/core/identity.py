@@ -37,7 +37,7 @@ async def bind_identity(request: Request, db: Session = Depends(get_db)):
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         origin = request.headers.get("origin")
         if origin and (urlsplit(origin).netloc.lower() != request.headers.get("host", "").lower()
-                       or urlsplit(origin).scheme not in {"https", "http"}):
+                       or urlsplit(origin).scheme != request.url.scheme):
             raise HTTPException(403, "跨站写入请求无效")
     expected = request.headers.get("X-Lingua-User")
     if expected and expected != user:
