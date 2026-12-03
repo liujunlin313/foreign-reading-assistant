@@ -18,3 +18,24 @@
 #contextExcerpt,#contextAnswer blockquote{margin:.8rem 0;padding-inline-start:1rem;border-inline-start:3px solid var(--green);line-height:1.6}#contextAnswer p{white-space:pre-wrap;line-height:1.7}#contextAnswer button{display:block;margin-top:.5rem}.study-dialog h3{font-size:1.05rem;margin-top:1.4rem}.study-dialog #keywordList button{margin:.15rem}
 
 .word-choice{display:grid;gap:.25rem;margin:.5rem 0;font-size:.85rem}.word-choice[hidden]{display:none}.word-choice select{max-width:100%;min-height:2.7rem;padding:.3rem .45rem;font:inherit;border:1px solid #81998c;border-radius:.4rem;background:white;color:#193c2c}.word-card .study-button:focus-visible{outline:2px solid #34734b;outline-offset:2px}.word-card p{line-height:1.55}
+#insightsDialog > header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+#insightsTitle { overflow-wrap: anywhere; }
+#closeInsights {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: #52675c;
+  font: 1.5rem/1 sans-serif;
+  cursor: pointer;
+}
+#closeInsights:hover { background: #edf2eb; }
+#closeInsights:focus-visible { outline: 2px solid #27735b; }
