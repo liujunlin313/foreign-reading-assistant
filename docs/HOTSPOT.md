@@ -63,7 +63,7 @@ python deploy/transfer.py private-backup "C:\ReaderBackups\private.sqlite"
 
 ## 团队更新邮件
 
-每次推送 `main`，GitHub Actions 运行后端测试，再把该次全部提交按作者汇总发给仓库变量 `WHALE_MAIL_TO` 中的单一收件人。邮件标题以“哦鲸鲸 🐳”开头，包含实际测试结果、运行链接、提交链接和内嵌鲸鱼插画。工作流记录邮件是发出还是因缺少配置而跳过。仓库管理员在 Settings → Secrets and variables → Actions 配置：
+每次推送 `main` 都运行测试。发布大版本时，在这次推送的最后一条提交说明中单独写上 `[major-release]`，才会向 `WHALE_MAIL_TO` 发送该次推送的团队摘要。日常功能和修复的发信任务自动跳过。邮件包含测试结果、提交链接和鲸鱼插画。
 
 | 设置 | 值 |
 | --- | --- |

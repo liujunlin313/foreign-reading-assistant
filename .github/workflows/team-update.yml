@@ -21,7 +21,7 @@ jobs:
         working-directory: backend
         run: python -m pytest -q
   notify:
-    if: ${{ always() && !cancelled() }}
+    if: ${{ always() && !cancelled() && contains(github.event.head_commit.message, '[major-release]') }}
     needs: backend
     runs-on: ubuntu-latest
     steps:
