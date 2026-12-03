@@ -2,6 +2,7 @@
 import httpx
 from fastapi import APIRouter, HTTPException, Query
 from app.core.config import settings
+from app.core.identity import current_user_id
 
 router = APIRouter(prefix="/library", tags=["library"])
 
@@ -37,3 +38,27 @@ async def contents(book_id: int, version: str | None = None):
 async def read(book_id: int, version: str | None = None, section: int = Query(0, ge=0),
                offset: int = Query(0, ge=0), limit: int = Query(30, ge=1, le=200)):
     return await library_get(f"/books/{book_id}/read", version=version, section=section, offset=offset, limit=limit)
+
+
+@router.get("/discover")
+async def discover(q: str = Query(min_length=1, max_length=150), language: str = Query("", pattern=r"^(?:[a-z]{2,3})?$"),
+                   limit: int = Query(6, ge=1, le=20)):
+    return await library_get("/books/discover", q=q, language=language, limit=limit)
+
+
+@router.post("/books/{book_id}/acquire")
+async def acquire(book_id: int):
+    current_user_id()
+    if not 1 <= book_id <= 2147483647:
+        raise HTTPException(422, "书号无效")
+    try:
+        async with httpx.AsyncClient(base_url=settings.library_base_url, timeout=120, trust_env=False) as client:
+            response = await client.post("/books/acquire", json={"query": str(book_id)})
+        data = response.json()
+        if response.status_code != 200:
+            raise HTTPException(response.status_code, data.get("error") or "未能获取这部公版书")
+        return data
+    except httpx.RequestError as exc:
+        raise HTTPException(503, "书库未能及时响应，请重新打开或重试获取") from exc
+    except ValueError as exc:
+        raise HTTPException(502, "书库响应无效") from exc

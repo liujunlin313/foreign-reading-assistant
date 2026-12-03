@@ -90,17 +90,17 @@ def import_book(conn, book, original, checksum):
         ).fetchone()
         conn.execute("""
             INSERT INTO books (id, title, normalized_title, authors, normalized_authors,
-                downloads, source_url, download_url, license_note, raw_path, current_version)
-            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+                downloads, source_url, download_url, license_note, raw_path, current_version, language)
+            VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
             ON CONFLICT (id) DO UPDATE SET title=excluded.title, normalized_title=excluded.normalized_title,
                 authors=excluded.authors, normalized_authors=excluded.normalized_authors,
                 downloads=excluded.downloads, current_version=excluded.current_version,
-                raw_path=excluded.raw_path,
+                raw_path=excluded.raw_path, language=excluded.language,
                 imported_at=CASE WHEN books.current_version<>excluded.current_version
                     THEN now() ELSE books.imported_at END
             """, (book.id, book.title, normalize(book.title), list(book.authors),
                   normalize(" ".join(book.authors)), book.downloads, book.source_url, book.download_url,
-                  LICENSE, original.absolute().relative_to(ROOT).as_posix(), version_id))
+                  LICENSE, original.absolute().relative_to(ROOT).as_posix(), version_id, book.language))
         if existing:
             return False
         conn.execute("INSERT INTO book_versions (book_id, version_id, raw_sha256) VALUES (%s,%s,%s)",
@@ -120,7 +120,7 @@ def import_book(conn, book, original, checksum):
             section_count += 1
         if not section_count:
             raise SourceError(f"Book {book.id} has no readable body")
-        rate_book(conn, book.id, version_id)
+        rate_book(conn, book.id, version_id, book.language)
     return True
 
 

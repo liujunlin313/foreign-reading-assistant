@@ -8,9 +8,9 @@ TOPICS = {"community": "社区与活动", "support": "长期支持", "updates": 
 def topic_for(provider, title):
     if provider == "plos-climate":
         return "climate"
-    if provider == "plos-biology":
+    if provider in ("plos-biology", "elife"):
         return "biology"
-    if provider == "plos-one":
+    if provider in ("plos-one", "plos-medicine"):
         return "research"
     headline = title.casefold()
     if re.search(r"debconf|conference|conferencia|conférence|community|projektleiter|leader|election|trauer|mourn|конферен|конкурс", headline):

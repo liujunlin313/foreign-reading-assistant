@@ -4,6 +4,7 @@ from dataclasses import asdict
 
 from . import db
 from .matching import normalize
+from reader_lexicon.titles import TitleQuery
 
 
 def install(conn, source, book):
@@ -24,25 +25,14 @@ def get_by_id(conn, source, book_id):
     existing = db.get_book(conn, book_id)
     if existing:
         return {"status": "local", "book": existing}
-    book = next(source.catalog(book_id=book_id), None)
+    book = next(source.catalog(book_id=book_id, language=""), None)
     if book is None:
         return {"status": "not_found", "id": book_id}
     return install(conn, source, book)
 
 
 def match_rank(book, query):
-    title = normalize(book.title)
-    authors = normalize(" ".join(book.authors))
-    if query == title:
-        return 0
-    if title.startswith(query + " "):
-        return 1
-    if f" {query} " in f" {title} ":
-        return 2
-    words = set(query.split())
-    if words.issubset(set(f"{title} {authors}".split())):
-        return 3
-    return None
+    return TitleQuery(query).rank(book.title, " ".join(book.authors))
 
 
 def find_book(conn, source, query):

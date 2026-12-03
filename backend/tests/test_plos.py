@@ -34,6 +34,16 @@ def test_plos_extracts_readable_body_and_attribution():
     assert paper["license_name"].startswith("https://creativecommons.org/")
 
 
+@pytest.mark.parametrize(("source", "doi"), [("elife", "10.7554/eLife.15078.2"),
+                                              ("plos-medicine", "10.1371/journal.pmed.1001234")])
+def test_added_journals_require_the_correct_edition_and_original_credit(source, doi):
+    from app.services.editions import JOURNALS
+    paper = plos.parse_article(XML.replace(b"10.1371/journal.pone.12345", doi.encode()), "PMC42", JOURNALS[source])
+    assert paper["source_name"] == JOURNALS[source][0] and paper["author"] == "June River"
+    with pytest.raises(plos.SourceError):
+        plos.parse_article(XML, "PMC42", JOURNALS[source])
+
+
 def test_author_group_does_not_credit_editors():
     grouped = XML.replace(b'<contrib-group><contrib contrib-type="author">',
                           b'<contrib-group content-type="author"><contrib>')

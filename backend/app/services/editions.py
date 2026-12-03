@@ -27,7 +27,9 @@ EDITION_LABELS.update({"cs": "捷克语", "ko": "韩语", "sv": "瑞典语"})
 GV = "global-voices"
 JOURNALS = {"plos-one": ("PLOS ONE", "1932-6203", "pone"),
             "plos-biology": ("PLOS Biology", "1545-7885", "pbio"),
-            "plos-climate": ("PLOS Climate", "2767-3200", "pclm")}
+            "plos-climate": ("PLOS Climate", "2767-3200", "pclm"),
+            "plos-medicine": ("PLOS Medicine", "1549-1676", "pmed"),
+            "elife": ("eLife", "2050-084X", "elife")}
 
 
 def catalogue():

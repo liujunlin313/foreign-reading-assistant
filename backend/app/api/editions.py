@@ -12,6 +12,7 @@ from app.services.publication import article_key, publish
 from app.services.catalog_access import can_read
 from app.models.catalog import PublicArticle
 from app.services.plos import SourceError
+from app.services.catalog_topics import topic_for
 
 router = APIRouter(prefix="/editions", tags=["editions"])
 
@@ -31,10 +32,12 @@ def languages():
 
 @router.get("/search")
 def search(language: str = "en", source: str = editions.GV, q: str = Query("", max_length=150),
-           limit: int = Query(8, ge=1, le=12)):
+           limit: int = Query(8, ge=1, le=12), topic: str = ""):
     validate(source, language)
     try:
         result = {"items": editions.search(source, language, q.strip(), limit)}
+        if topic:
+            result["items"] = [item for item in result["items"] if topic_for(source, item["title"]) == topic]
         if source == debian_news.SOURCE and q.strip():
             result["scope"] = "在该语种最近 12 则官方公告中检索"
         return result

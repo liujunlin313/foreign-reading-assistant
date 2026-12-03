@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
+from heapq import nsmallest
 import csv
 import hashlib
 import http.client
@@ -15,6 +17,7 @@ import time
 from urllib.error import HTTPError
 from urllib.parse import urlencode, urljoin, urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from reader_lexicon.titles import TitleQuery, variants
 
 
 CATALOG = "https://gutendex.com/books/"
@@ -29,6 +32,7 @@ class Book:
     title: str
     authors: tuple[str, ...]
     downloads: int = 0
+    language: str = "en"
 
     @property
     def source_url(self):
@@ -57,7 +61,7 @@ class Gutenberg:
 
     def request(self, url):
         parsed = urlsplit(url)
-        if parsed.netloc not in {"gutendex.com", "gutenberg.pglaf.org", "ropensci.r-universe.dev"} or parsed.scheme != "https":
+        if parsed.netloc not in {"gutendex.com", "www.gutenberg.org", "gutenberg.pglaf.org", "ropensci.r-universe.dev"} or parsed.scheme != "https":
             raise SourceError("Unexpected host in catalog or download link")
         with self.lock:
             time.sleep(max(0.0, self.next_request - time.monotonic()))
@@ -87,19 +91,25 @@ class Gutenberg:
                     raise SourceError(f"Source connection failed: {error}") from error
             time.sleep(2 ** attempt)
 
-    def catalog(self, *, query: str | None = None, book_id: int | None = None, pages=1):
+    def catalog(self, *, query: str | None = None, book_id: int | None = None, pages=1, language="en"):
         if self.snapshot is not None:
-            records = self.snapshot_catalog(query, book_id, pages)
-            first = next(records, None)
+            records = self.snapshot_catalog(query, book_id, pages, language)
+            try:
+                first = next(records, None)
+            except SourceError:
+                first = None
             if first is not None:
                 yield first
                 yield from records
                 return
             if query is None and book_id is None:
                 return
-        params = {"languages": "en", "copyright": "false"}
+        params = {"copyright": "false"}
+        if language:
+            params["languages"] = language
         if query is not None:
-            params["search"] = query
+            names = variants(query)
+            params["search"] = next((n for n in names if " " in n and n.isascii()), query)
         if book_id is not None:
             params["ids"] = str(book_id)
         next_page = CATALOG + "?" + urlencode(params)
@@ -123,7 +133,7 @@ class Gutenberg:
             if not isinstance(result, dict) or not isinstance(result.get("results"), list):
                 raise SourceError("Unexpected catalog response")
             for row in result["results"]:
-                book = parse_book(row)
+                book = parse_book(row, language)
                 if book is not None:
                     yield book
             next_link = result.get("next")
@@ -131,31 +141,21 @@ class Gutenberg:
                 raise SourceError("Unexpected next-page link")
             next_page = urljoin(next_page, next_link) if next_link else None
 
-    def snapshot_catalog(self, query, book_id, pages):
-        from .matching import normalize
-
+    def snapshot_catalog(self, query, book_id, pages, language="en"):
         if not self.snapshot.exists():
             self.fetch_snapshot()
-        key = set(normalize(query or "").split())
         remaining = pages * 32
-        seen = set()
-        with self.snapshot.open(encoding="utf-8-sig", newline="") as stream:
-            for row in csv.DictReader(stream):
-                number = int(row["gutenberg_id"])
-                if book_id is not None and number != book_id:
-                    continue
-                if ("en" not in row["language"].split("/") or row["has_text"] != "TRUE"
-                        or row["rights"] != "Public domain in the USA."):
-                    continue
-                title = " ".join(row["title"].split())
-                author = row["author"].strip()
-                if number in seen or not title or not key.issubset(normalize(f"{title} {author}").split()):
-                    continue
-                seen.add(number)
-                yield Book(number, title, (author,) if author else ())
-                remaining -= 1
-                if book_id is not None or remaining == 0:
-                    return
+        books = _snapshot_books(self.snapshot, self.snapshot.stat().st_mtime_ns)
+        candidates = (b for b in books if (not language or b.language == language)
+                      and (book_id is None or b.id == book_id))
+        if query:
+            matcher = TitleQuery(query)
+            ranked = ((rank, book.id, book) for book in candidates
+                      if (rank := matcher.rank(book.title, " ".join(book.authors))) is not None)
+            yield from (b for _, _, b in nsmallest(remaining, ranked))
+        else:
+            from itertools import islice
+            yield from islice(candidates, remaining)
 
     def fetch_snapshot(self):
         self.snapshot.parent.mkdir(parents=True, exist_ok=True)
@@ -192,8 +192,8 @@ class Gutenberg:
             with original.open("rb") as stream:
                 return original, hashlib.file_digest(stream, "sha256").hexdigest()
 
-        def fetch():
-            with self.request(book.download_url) as response:
+        def fetch(url):
+            with self.request(url) as response:
                 if response.headers.get_content_type() != "text/plain":
                     raise SourceError("Mirror did not return plain text")
                 with tempfile.NamedTemporaryFile(dir=folder, prefix=f"{book.id}-", suffix=".part", delete=False) as output:
@@ -219,7 +219,10 @@ class Gutenberg:
                         output.close()
                         partial.unlink(missing_ok=True)
 
-        return self.retry(fetch)
+        try:
+            return self.retry(lambda: fetch(book.download_url))
+        except SourceError:
+            return self.retry(lambda: fetch(f"https://www.gutenberg.org/cache/epub/{book.id}/pg{book.id}.txt"))
 
 
 START = re.compile(r"^\s*\*{3}\s*START OF (?:THE|THIS) PROJECT GUTENBERG EBOOK\b", re.I)
@@ -240,13 +243,29 @@ def has_body_markers(path):
     return False
 
 
-def parse_book(row):
+@lru_cache(maxsize=2)
+def _snapshot_books(path, mtime):
+    books = {}
+    with path.open(encoding="utf-8-sig", newline="") as stream:
+        for row in csv.DictReader(stream):
+            if row["has_text"] != "TRUE" or row["rights"] != "Public domain in the USA.":
+                continue
+            number = int(row["gutenberg_id"])
+            title = " ".join(row["title"].split())
+            if title and number not in books:
+                author = row["author"].strip()
+                books[number] = Book(number, title, (author,) if author else (),
+                                     language=row["language"].split("/")[0])
+    return tuple(books.values())
+
+
+def parse_book(row, language="en"):
     if (row.get("copyright") is not False or row.get("media_type") != "Text"
-            or "en" not in row.get("languages", ())):
+            or not row.get("languages") or (language and language not in row["languages"])):
         return None
     book_id = row.get("id")
     title = row.get("title")
     if type(book_id) is not int or not 1 <= book_id <= 2147483647 or not isinstance(title, str) or not title.strip():
         return None
     authors = tuple(author["name"] for author in row.get("authors", ()) if author.get("name"))
-    return Book(book_id, title.strip(), authors, row.get("download_count", 0))
+    return Book(book_id, title.strip(), authors, row.get("download_count", 0), row["languages"][0])

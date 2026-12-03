@@ -121,7 +121,8 @@ def parse_article(data: bytes, article_id: str, journal=DEFAULT_JOURNAL) -> dict
         ids.get("pmcid"), "PMC" + ids.get("pmc", "")
     }:
         raise SourceError("文章编号与请求不一致")
-    if not re.fullmatch(rf"10\.1371/journal\.{journal[2]}\.\d+", ids.get("doi", ""), re.I):
+    doi_pattern = r"10\.7554/eLife\.\d+(?:\.\d+)?" if journal[2] == "elife" else rf"10\.1371/journal\.{journal[2]}\.\d+"
+    if not re.fullmatch(doi_pattern, ids.get("doi", ""), re.I):
         raise SourceError("该文献不属于 " + journal[0])
     if root.get("{http://www.w3.org/XML/1998/namespace}lang", "en").split("-")[0] != "en":
         raise SourceError("此来源只接收英文全文")
