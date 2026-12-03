@@ -1,0 +1,116 @@
+/* The reading desk has three independent scroll regions. */
+:root {
+  --desk-ink:#203e36; --desk-muted:#53685d; --desk-line:#d1dbcf;
+  --desk-green:#284f40; --desk-paper:#fffefa; --desk-base:#f2f4eb;
+  --line:var(--desk-line); --ink:var(--desk-ink); --blue:var(--desk-green);
+  --muted:var(--desk-muted); --green:#74937f;
+}
+body {margin:0;background:var(--desk-base);color:var(--desk-ink)}
+button:focus-visible,select:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible {outline:2px solid #857244;outline-offset:2px}
+.reading-app {height:100vh;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+.masthead {min-height:64px;flex:none;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:8px clamp(16px,2.5vw,42px);border-bottom:1px solid var(--desk-line);background:#f9faf4}
+.wordmark {display:flex;gap:.65rem;align-items:baseline;margin:0;white-space:nowrap;font:700 26px/1.1 Georgia,"Songti SC",SimSun,serif;letter-spacing:-.03em}
+.wordmark span {font:italic 18px/1.1 Georgia,serif;color:#5c7465}
+.topbar {height:auto;margin:0;gap:5px;justify-content:flex-end}
+.topbar .study-button,.text-action {font-size:13px;border:0;background:transparent;color:#345643;border-radius:6px;padding:6px 9px}
+.topbar .study-button:hover,.text-action:hover {background:#e7eee3}
+#accountButton {border:1px solid var(--desk-line);order:2}
+.pane-switch,.sr-only {position:absolute;width:1px;height:1px;margin:-1px;clip-path:inset(50%);overflow:hidden}
+.pane-switch {display:none}
+.reading-desk {flex:1;min-height:0;display:grid;grid-template-columns:minmax(215px,22fr) minmax(0,52fr) minmax(235px,26fr)}
+.desk-shelf,.desk-reading,.desk-assistant {min-width:0;min-height:0}
+.desk-shelf {padding:20px 16px 12px;overflow:auto;scrollbar-width:thin}
+.rail-title,.paper-heading,.paper-bottom {display:flex;justify-content:space-between;gap:8px;align-items:center}
+.rail-title h2,.paper-heading h2 {font:700 21px Georgia,"Songti SC",SimSun,serif;margin:0}
+.rail-title h3 {font-size:15px;margin:0}
+.rail-group {border-top:1px solid var(--desk-line);margin-top:16px;padding-top:13px}
+.rail-list {display:grid;gap:2px;max-height:24vh;overflow:auto;margin:8px 0;color:var(--desk-muted);font-size:13px}
+.rail-link {padding:6px 1px;border:0;background:transparent;color:var(--desk-ink);font-size:13px;text-align:start;line-height:1.5;overflow-wrap:anywhere}
+.rail-link:hover,.material-title:hover,.material-title:focus-visible {text-decoration:underline;text-underline-offset:3px}
+.desk-shelf .panel {background:transparent;padding:0;box-shadow:none}
+.desk-shelf .panel-title {font-size:13px}
+.desk-reading {display:flex;flex-direction:column;border-inline:1px solid var(--desk-line);background:var(--desk-paper)}
+.reader-home {display:flex;flex-direction:column;flex:1;min-height:0;padding:clamp(20px,3.2vw,55px);overflow:auto}
+.paper-heading {border-bottom:1px solid var(--desk-line);padding-bottom:15px}
+.paper-heading span,.paper-meta,.paper-bottom {font-size:13px;color:var(--desk-muted)}
+.featured-paper {margin:auto 0;padding:clamp(20px,4vh,52px) 0;max-width:70ch}
+.featured-paper h3 {font:normal clamp(27px,3.05vw,55px)/1.12 Georgia,"Songti SC",SimSun,serif;letter-spacing:-.025em;margin:.35em 0;overflow-wrap:anywhere;text-wrap:pretty}
+.feature-excerpt {color:#44584c;font:normal clamp(15px,1.2vw,19px)/1.6 Georgia,"Songti SC",SimSun,serif;margin:14px 0 24px;overflow-wrap:anywhere}
+.paper-meta {font-weight:600;margin:0}
+.paper-bottom {border-top:1px solid var(--desk-line);padding-top:12px;flex-wrap:wrap}
+.primary {background:var(--desk-green);box-shadow:none;color:white;font-size:13px}
+.soft,.tool-btn,.tool-select {background:#eaf0e5;color:#365541}
+.desk-assistant {background:#f8faf4;padding:20px 16px 15px;display:flex;flex-direction:column}
+.model-state {font-size:11px;color:var(--desk-muted);white-space:nowrap}
+.model-state[data-state="ready"] {color:#32613e}
+.model-state[data-state="error"] {color:#8a3e28}
+.desk-assistant .chat-hint {font-size:13px;color:#53685d;margin:12px 0}
+.chatlog {min-height:0;max-height:none;overflow:auto;padding:8px 0 12px;scrollbar-width:thin}
+.chatlog:empty {border-top:1px solid var(--desk-line)}
+.chatlog .msg {max-width:100%;margin:0;font-size:14px}
+.chatlog .msg.user {background:#dfebda;color:#284a35}
+.chatlog .msg.bot {background:var(--desk-paper);cursor:auto}
+.chatlog .msg.bot .markdown-body {pointer-events:auto}
+.chatlog .msg button {margin:.3rem .3rem 0 0}
+.desk-assistant .composer {margin-top:auto;flex:none}
+#chatForm {display:grid;gap:7px;justify-items:end;margin-top:8px}
+#message {resize:none;line-height:1.5}
+.quick {margin:0;gap:6px}
+.status {font-size:12px;color:var(--desk-muted);min-height:1.4em}
+button:disabled {opacity:.55;cursor:default}
+.inline-reader {display:none;flex:1;min-height:0}
+.inline-reader.open {display:flex}
+.reader-home[hidden] {display:none}
+.inline-reader .reader {width:100%;height:100%;border-radius:0;box-shadow:none;background:var(--desk-paper)}
+.inline-reader .reader-head {display:block;padding:13px clamp(13px,2vw,30px);position:relative}
+.reader-title {font:600 20px/1.25 Georgia,"Songti SC",SimSun,serif;padding-inline-end:30px;max-height:3.75em;overflow:auto;overflow-wrap:anywhere}
+.inline-reader .reader-tools {margin-top:8px}
+.inline-reader .close {position:absolute;top:8px;right:8px}
+.inline-reader .reader-content {padding:16px clamp(18px,3vw,52px) 32px}
+.inline-reader .reader-foot {justify-content:flex-start;padding:.5rem .75rem}
+.reader-content [data-block-no] {max-width:72ch;margin-inline:auto}
+.reader-feedback:empty {display:none}
+.shelf-controls {display:grid;gap:7px;margin-top:14px}
+.query-line {display:flex;align-items:center;gap:6px}
+.query-line input {min-width:0}
+.filters-line {display:flex;gap:5px;flex-wrap:wrap}
+.filters-line select {min-width:0;max-width:100%;background:#e4ebe0;padding:7px 5px}
+.search-group {margin-top:14px}
+.search-group h4 {font-size:12px;font-weight:600;margin:.3rem 0;color:var(--desk-muted)}
+.material-row {border-bottom:1px solid var(--desk-line);padding:8px 0}
+.material-title {display:block;text-align:start;width:100%;padding:0;background:transparent;color:var(--desk-ink);font:600 15px/1.35 Georgia,"Songti SC",SimSun,serif;overflow-wrap:anywhere}
+.material-meta {display:flex;justify-content:space-between;align-items:center;gap:5px;color:var(--desk-muted);font-size:11px;margin-top:4px}
+.material-meta button {padding:2px 5px;font-size:12px}
+.desk-shelf .shelf-pager {font-size:11px;gap:3px;margin:5px 0}
+.shelf-pager button {padding:4px 6px}
+#onlineHits .find-hit {display:block}
+#onlineHits .find-feedback {display:block}
+@media(max-width:940px) {
+  .masthead {min-height:50px;padding:6px 12px;gap:12px}
+  .wordmark {font-size:21px}
+  .wordmark span {display:none}
+  .topbar {flex:1;flex-wrap:nowrap;overflow:auto;justify-content:flex-start;scrollbar-width:thin}
+  .topbar button {flex:none}
+  .pane-switch {position:static;display:grid;grid-template-columns:repeat(3,1fr);width:auto;height:auto;clip-path:none;overflow:visible;margin:0;border-bottom:1px solid var(--desk-line)}
+  .pane-switch button {padding:9px 4px;color:var(--desk-muted);background:#f8f9f3;border-bottom:2px solid transparent}
+  .pane-switch button[aria-pressed="true"] {color:var(--desk-ink);border-color:var(--desk-green);font-weight:700}
+  .reading-desk {grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+  .reading-desk>aside,.reading-desk>.desk-reading {grid-area:1/1;visibility:hidden;pointer-events:none}
+  [data-pane="shelf"] #shelfPane,[data-pane="read"] #readPane,[data-pane="assistant"] #assistantPane {visibility:visible;pointer-events:auto}
+  .desk-reading {border:0}
+  .rail-list {max-height:27vh}
+  .reader-home {padding:22px}
+  .featured-paper h3 {font-size:clamp(29px,6.5vw,43px)}
+  .desk-assistant {padding-bottom:max(12px,env(safe-area-inset-bottom))}
+  .inline-reader .reader-tools {gap:4px;width:100%}
+  .inline-reader .reader-tools .close {position:absolute}
+  .tool-btn,.tool-select,.text-action,.rail-link {min-height:34px}
+  .inline-reader .reader-content {padding:14px 18px 25px}
+  .inline-reader .reader-foot {max-height:19vh;overflow:auto}
+}
+@media(max-height:510px) and (max-width:940px) {
+  .masthead,.pane-switch button {min-height:0;padding-block:3px}
+  .inline-reader .reader-title {max-height:1.5em}
+  .inline-reader .reader-head {padding-block:3px}
+}
+

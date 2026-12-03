@@ -1,0 +1,151 @@
+/* Shared shell for the shelf, the open document and its assistant. */
+const desk = document.querySelector('.reading-app');
+const element = id => document.getElementById(id);
+const compactDesk = matchMedia('(max-width:940px)');
+
+function switchPane(name) {
+  desk.dataset.pane = name;
+  for (const tab of document.querySelectorAll('.pane-switch button')) {
+    tab.setAttribute('aria-pressed', String(tab.dataset.view === name));
+  }
+  document.dispatchEvent(new Event('desk:view'));
+}
+for (const tab of document.querySelectorAll('.pane-switch button')) tab.onclick = () => switchPane(tab.dataset.view);
+function browseShelf() {
+  switchPane('shelf');
+  element('catalogQuery').focus({preventScroll:true});
+}
+element('browseShelf').onclick = browseShelf;
+
+function importDialog() {
+  if (!window.LinguaAccount?.user) return window.LinguaAccount?.show();
+  element('importStatus').textContent = '';
+  element('importDialog').showModal();
+  element('title').focus();
+}
+element('openImport').onclick = element('importFromHome').onclick = importDialog;
+async function completeImport(item) {
+  element('importDialog').close();
+  await loadArticles();
+  await LinguaReader.open({kind:'article', id:item.id || item.article_id});
+}
+
+let personalRequest = 0;
+async function loadArticles() {
+  const serial = ++personalRequest;
+  const box = element('articles');
+  if (!window.LinguaAccount?.user) { box.textContent = '登录后可查看你的收藏和导入。'; return; }
+  try {
+    const [articles, shelf] = await Promise.all([request(API+'/articles'), request(API+'/shelf')]);
+    if (serial !== personalRequest) return;
+    const items = new Map();
+    for (const entry of shelf.items) items.set(entry.kind + ':' + entry.id,entry);
+    for (const article of articles) items.set('article:' + article.id,{...article,kind:'article'});
+    box.replaceChildren();
+    for (const row of items.values()) {
+      const link = document.createElement('button');
+      link.type = 'button'; link.className = 'rail-link'; link.textContent = row.title;
+      link.lang = row.language || 'und'; link.dir = 'auto';
+      link.onclick = () => LinguaReader.open({kind:row.kind,id:row.id,language:row.language});
+      box.append(link);
+    }
+    if (!items.size) box.textContent = '还没有收藏。打开推荐材料，点「稍后读」即可加入。';
+  } catch (error) { if (serial === personalRequest) box.textContent = '读取书架失败：' + error.message; }
+}
+document.addEventListener('shelf:changed', loadArticles);
+
+function featureArticle(item, languageName) {
+  if (!item) return;
+  const title = element('featureTitle'), excerpt = element('featureExcerpt');
+  title.textContent = item.title; excerpt.textContent = item.summary;
+  title.lang = excerpt.lang = item.language || 'und';
+  element('featureMeta').textContent = [languageName, item.topic_name, item.source_name].filter(Boolean).join(' · ');
+  const button = element('featureRead'); button.hidden = false;
+  button.onclick = () => LinguaReader.open({kind:'article',id:item.id,language:item.language,source_url:item.source_url});
+}
+window.LinguaDesk = {switchPane, featureArticle};
+
+let configured = false, busy = false;
+function modelState(text, state, detail) {
+  element('aiState').textContent = text;
+  element('aiState').dataset.state = state;
+  element('status').textContent = detail || '';
+  element('sendBtn').disabled = busy || !configured;
+  for (const b of document.querySelectorAll('[data-prompt]')) b.disabled = busy || !configured;
+}
+async function health() {
+  try {
+    const check = await request(API+'/system/ai-health');
+    configured = Boolean(check.data.configured);
+    modelState(configured ? '可提问' : '未配置', configured ? 'ready' : 'error',
+      configured ? '' : '主机尚未配置 DeepSeek 密钥。');
+  } catch (error) {
+    configured = false;
+    modelState('服务未连接','error',error.message);
+  }
+}
+window.addEventListener('online', health);
+void health();
+
+document.addEventListener('reader:opened', e => { element('selected').textContent = '正在读 · ' + e.detail.title; });
+document.addEventListener('reader:closed', () => { element('selected').textContent = '选一篇材料，可结合原文提问。'; });
+function answerWithCitations(result) {
+  const answer = document.createElement('article');
+  answer.className = 'msg bot';
+  const body = document.createElement('div'); body.className = 'markdown-body';
+  body.innerHTML = renderMarkdown(result.answer || '没有收到回答。');
+  answer.append(body);
+  for (const [index, ref] of (result.citations || []).entries()) {
+    const jump = document.createElement('button');
+    jump.type = 'button'; jump.className = 'soft'; jump.textContent = '原文依据 ' + (index+1);
+    jump.onclick = () => LinguaReader.open(ref);
+    answer.append(jump);
+  }
+  element('chatlog').append(answer);
+  scrollChat();
+}
+async function sendMessage() {
+  const input = element('message'), question = input.value.trim();
+  if (!question || busy || !configured) return;
+  if (!LinguaAccount.user) { LinguaAccount.show(); return; }
+  busy = true;
+  modelState('回答中','ready','正在结合问题整理回答…');
+  const loc = LinguaReader.location();
+  const picked = window.LinguaWordbook?.selection();
+  const point = picked && loc && picked.kind === loc.kind && String(picked.id) === String(loc.id)
+    && picked.version_id === loc.version_id ? picked : loc;
+  addUser(question); input.value = '';
+  try {
+    const post = payload => ({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    let status = '';
+    if (point) {
+      const result = await request(API+'/insights/explain', post({
+        kind:point.kind,id:String(point.id),version:point.version_id,section:point.section,
+        block_no:point.block_no,paragraph_id:point.paragraph_id,start:point.start,end:point.end,question
+      }));
+      answerWithCitations(result);
+      if (result.mode === 'source_only') { configured = false; status = '模型未配置，已列出原文。'; }
+    } else {
+      const result = await request(API+'/agent/tasks', post({message:question,context:{}}));
+      if (result.status === 'failed') throw Error(result.message || '模型调用失败');
+      answerWithCitations({answer:result.message});
+      if (result.status === 'needs_input') status = '这项操作需要你确认。';
+    }
+    modelState(configured ? '可提问' : '未配置', configured ? 'ready' : 'error', status);
+  } catch (error) {
+    if (!input.value) input.value = question;
+    modelState('调用失败','error',error.message);
+  } finally {
+    busy = false;
+    element('sendBtn').disabled = !configured;
+    for (const b of document.querySelectorAll('[data-prompt]')) b.disabled = !configured;
+  }
+}
+element('chatForm').onsubmit = event => { event.preventDefault(); void sendMessage(); };
+element('message').onkeydown = event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); void sendMessage(); }
+};
+for (const b of document.querySelectorAll('[data-prompt]')) b.onclick = () => {
+  element('message').value = b.dataset.prompt;
+  void sendMessage();
+};

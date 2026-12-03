@@ -15,7 +15,7 @@
       const meta=document.createElement('small');meta.textContent=[item.topic,item.language].filter(Boolean).join(' · ');
       const edit=button('改主题',()=>editTopic(item));
       const remove=button('移除',async()=>{
-        try{await request(endpoint(item),{method:'DELETE'});await refresh();}
+        try{await request(endpoint(item),{method:'DELETE'});await refresh();document.dispatchEvent(new Event('shelf:changed'));}
         catch(error){status.textContent=error.message;}
       });
       row.append(title,meta,edit,remove);list.append(row);
@@ -45,7 +45,7 @@
     event.preventDefault();if(!target)return;
     const body={title:target.title,language:target.language||'und',topic:document.getElementById('savedTopicInput').value.trim()};
     try{await request(endpoint(target),{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
-      form.hidden=true;filter.value='';await refresh();status.textContent='已保存到主题书架。';}
+      form.hidden=true;filter.value='';await refresh();status.textContent='已保存到主题书架。';document.dispatchEvent(new Event('shelf:changed'));}
     catch(error){status.textContent=error.message;}
   };
   window.LinguaShelf = {save: show};

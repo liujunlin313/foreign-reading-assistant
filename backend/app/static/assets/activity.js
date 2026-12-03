@@ -75,12 +75,13 @@
     if (since) since = end < now ? 0 : end - ((end-since)%1000);
   }
   function wake() {
-    if (!location || document.hidden || dialog.open) return;
+    if (!location || document.hidden || dialog.open || (compactDesk.matches && desk.dataset.pane !== 'read')) return;
     const now = Date.now();
     if (now > lastAction+90000) {checkpoint(); since=now;}
     if (!since) since=now;
     lastAction=now;
   }
+  document.addEventListener("desk:view", () => { if (compactDesk.matches && desk.dataset.pane !== "read") pause(); else wake(); });
   function pause() { checkpoint(); since=0; void flush(); }
   document.addEventListener("reader:opened", e => {
     checkpoint(); location=e.detail; since=0; wake();

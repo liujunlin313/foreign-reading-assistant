@@ -105,13 +105,16 @@
 
   function show(title) {
     if (!modal.classList.contains('open')) previousFocus = document.activeElement;
+    window.LinguaDesk.switchPane('read');
+    byId('readerHome').hidden = true;
     byId('readerTitle').textContent = title;
     byId('readerStatus').textContent = '';
     byId('readerSource').hidden = true;
     byId('progressLabel').textContent = '';
     modal.classList.add('open');
     document.body.classList.add('reader-visible');
-    modal.querySelector('.close').focus({preventScroll:true});
+    byId('readerTitle').tabIndex = -1;
+    byId('readerTitle').focus({preventScroll:true});
     byId('saveWordBtn').style.display = '';
   }
 
@@ -291,6 +294,7 @@
     leave();
     modal.classList.remove('open');
     document.body.classList.remove('reader-visible');
+    byId('readerHome').hidden = false;
     previousFocus?.focus({preventScroll:true});
   }
 
@@ -329,7 +333,6 @@
     }
   }
 
-  byId('articleDifficulty').onchange = () => loadArticles();
   byId('bookDifficulty').onchange = () => loadShelf();
   byId('bookSearch').onsubmit = event => { event.preventDefault(); loadShelf(); };
   byId('previousBooks').onclick = () => loadShelf(Math.max(0,shelfOffset - SHELF_SIZE));

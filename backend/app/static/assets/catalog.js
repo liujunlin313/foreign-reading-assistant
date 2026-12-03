@@ -50,6 +50,7 @@
       const data = await request(API + '/catalog?' + params);
       if (requestId !== serial) return;
       const names = new Map(data.languages.map(item => [item.code,item.name]));
+      if (!offset && data.items.length) window.LinguaDesk.featureArticle(data.items[0], names.get(data.items[0].language));
       options(language, '全部语种', [...names]);
       options(topic, '全部主题', data.topics.map(item => [item.id,item.name]));
       options(source, '全部刊源', data.sources.map(item => [item.id,item.name]));

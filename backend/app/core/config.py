@@ -16,7 +16,7 @@ class Settings(BaseSettings):
     smtp_password: SecretStr = SecretStr("")
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
-    deepseek_model: str = "deepseek-chat"
+    deepseek_model: str = "deepseek-flash"
     deepseek_timeout: float = 60
     deepseek_max_tool_rounds: int = 6
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")

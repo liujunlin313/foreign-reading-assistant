@@ -9,13 +9,33 @@
 @media(max-width:1050px){.layout{grid-template-columns:1fr}.rightcol{grid-template-columns:1fr 1fr}.workspace{grid-template-columns:1fr 1.4fr}}
 @media(max-width:760px){.shell{grid-template-columns:1fr;padding:8px}.sidebar{min-height:auto;flex-direction:row;padding:8px 12px;justify-content:space-between}.brand{margin:0;width:40px;height:40px}.nav{display:flex;width:auto;gap:3px}.nav button{width:auto;padding:8px 9px}.nav button:nth-child(n+3){display:none}.sidebar-foot{display:none}.topbar{margin:8px 3px}.workspace{grid-template-columns:1fr}.chat-panel{min-height:600px}.rightcol{display:none}.page-title{font-size:22px}.modal{padding:8px}.reader{height:94vh;width:100%;border-radius:14px}.reader-head{align-items:flex-start;flex-direction:column}.reader-tools{width:100%}}
 .upload-card{margin-top:12px;padding:12px;border:1px dashed #dce9df;border-radius:12px;background:#fbfdfb}.upload-title{font-size:12px;font-weight:700;margin-bottom:5px}.upload-card input{margin-top:10px;font-size:11px}.reader-feedback{padding:5px 22px;color:#6f927b;font-size:11px;min-height:22px}.reader-tools .swatches{display:flex;gap:5px;align-items:center}</style><link rel="stylesheet" href="/assets/reader.css">
-<link rel="stylesheet" href="/assets/learning.css"></head>
+<link rel="stylesheet" href="/assets/learning.css"><link rel="stylesheet" href="/assets/workspace.css">
+<link rel="stylesheet" href="/assets/welcome.css"></head>
 <body>
-<div class="shell">
-<aside class="sidebar"><div class="brand" title="知阅">知阅</div><div class="sidebar-foot"><div class="logout">知阅 · LinguaFlow</div></div></aside>
-<div class="main"><header class="topbar"><div class="eyebrow">LINGUAFLOW · PERSONAL READING SPACE</div><button class="study-button" id="openSavedShelf">主题书架</button><button class="study-button" id="openDownloads">离线阅读</button><button class="study-button" id="openReviews">今日复习</button><button type="button" class="study-button" id="accountButton">账号</button></header>
-<div class="layout"><main class="content"><section class="welcome"><div class="eyebrow">LINGUAFLOW　/　阅读与学习</div><h1 class="page-title">阅读工作台</h1></section>
-<section class="panel shelf" aria-labelledby="catalogHeading">
+<div class="reading-app" data-pane="read">
+<header class="masthead">
+  <h1 class="wordmark">知阅 <span lang="en">LinguaFlow</span></h1>
+  <nav class="topbar" aria-label="学习工具">
+    <button class="study-button" id="openDownloads">离线阅读</button>
+    <button class="study-button" id="openReviews">今日复习</button>
+    <button class="study-button" id="accountButton">账号</button>
+  </nav>
+</header>
+<nav class="pane-switch" aria-label="切换工作区">
+  <button data-view="shelf" aria-controls="shelfPane">书架</button>
+  <button data-view="read" aria-controls="readPane" aria-pressed="true">正文</button>
+  <button data-view="assistant" aria-controls="assistantPane">助手</button>
+</nav>
+<main class="reading-desk">
+<aside class="desk-shelf" id="shelfPane" aria-label="书架">
+  <div class="rail-title"><h2>书架</h2><button class="text-action" id="openImport">＋ 导入</button></div>
+  <section class="rail-group personal-group">
+    <div class="rail-title"><h3>我的书</h3><button class="text-action" id="openSavedShelf">管理收藏</button></div>
+    <div id="articles" class="rail-list" aria-live="polite">正在读取书架…</div>
+  </section>
+  <section class="rail-group explore-group">
+    <div class="rail-title"><h3>推荐阅读</h3><button class="text-action" id="openRecommendations">适合我的</button></div>
+    <section class="panel shelf" aria-labelledby="catalogHeading">
   <div class="panel-head"><h2 class="panel-title" id="catalogHeading">公共外刊书架</h2><span class="muted" id="catalogTotal"></span></div>
   <form id="catalogForm" class="shelf-search" role="search" aria-label="筛选公共外刊">
     <label class="difficulty-filter">语种 <select class="tool-select" id="catalogLanguage"><option value="">全部语种</option></select></label>
@@ -28,8 +48,19 @@
   <div id="catalogRows" class="find-results"></div>
   <div class="shelf-pager"><span id="catalogMessage" role="status"></span><button class="soft" id="catalogPrev" disabled>上一页</button><button class="soft" id="catalogNext" disabled>下一页</button></div>
 </section>
-<section class="panel finder" aria-labelledby="findHeading">
-  <div class="panel-head"><h2 class="panel-title" id="findHeading">按主题找外刊</h2><button type="button" class="soft" id="openRecommendations">适合我的文章</button></div>
+
+    <section class="panel shelf" aria-labelledby="bookHeading">
+  <div class="panel-head"><h2 class="panel-title" id="bookHeading">图书书架</h2><span class="muted">Project Gutenberg</span></div>
+  <form id="bookSearch" class="shelf-search" role="search">
+    <input class="field" type="search" id="bookQuery" placeholder="搜书名或作者" aria-label="搜索书名或作者" maxlength="200">
+    <label class="difficulty-filter">难度 <select class="tool-select" id="bookDifficulty"><option value="">全部</option><option value="1">1 · 入门</option><option value="2">2 · 基础</option><option value="3">3 · 进阶</option><option value="4">4 · 较难</option><option value="5">5 · 高阶</option></select></label><button class="soft" type="submit">查找图书</button>
+  </form>
+  <div class="shelf-list" id="books" aria-label="图书搜索结果"></div>
+  <div class="shelf-pager"><span id="bookStatus" role="status"></span><button type="button" id="previousBooks" class="soft">上一批</button><button type="button" id="nextBooks" class="soft">下一批</button></div>
+</section>
+
+    <section class="panel finder" aria-labelledby="findHeading">
+  <div class="panel-head"><h2 class="panel-title" id="findHeading">按主题找外刊</h2></div>
   <form id="findForm" class="shelf-search" role="search" aria-label="外刊主题检索">
     <label class="difficulty-filter">语种 <select class="tool-select" id="editionLanguage"><option value="en">英语</option></select></label><label class="difficulty-filter">刊源 <select class="tool-select" id="editionSource"><option value="plos-one">PLOS ONE</option></select></label>
     <input id="findQuery" type="search" required maxlength="150" class="field" placeholder="用所选语种输入主题" aria-label="外刊主题">
@@ -39,25 +70,53 @@
   <button class="soft" type="button" id="onlineSearch" hidden>查询在线刊源</button>
   <div id="onlineStatus" class="find-status" role="status"></div><div id="onlineHits" class="find-results"></div>
 </section>
-<section class="panel shelf" aria-labelledby="bookHeading">
-  <div class="panel-head"><h2 class="panel-title" id="bookHeading">图书书架</h2><span class="muted">Project Gutenberg</span></div>
-  <form id="bookSearch" class="shelf-search" role="search">
-    <input class="field" type="search" id="bookQuery" placeholder="搜书名或作者" aria-label="搜索书名或作者" maxlength="200">
-    <label class="difficulty-filter">难度 <select class="tool-select" id="bookDifficulty"><option value="">全部</option><option value="1">1 · 入门</option><option value="2">2 · 基础</option><option value="3">3 · 进阶</option><option value="4">4 · 较难</option><option value="5">5 · 高阶</option></select></label><button class="soft" type="submit">查找图书</button>
-  </form>
-  <div class="shelf-list" id="books" aria-label="图书搜索结果"></div>
-  <div class="shelf-pager"><span id="bookStatus" role="status"></span><button type="button" id="previousBooks" class="soft">上一批</button><button type="button" id="nextBooks" class="soft">下一批</button></div>
+
+  </section>
+</aside>
+<section class="desk-reading" id="readPane" aria-label="正文">
+  <div class="reader-home" id="readerHome">
+    <div class="paper-heading"><h2>阅读工作台</h2><span>今日选读</span></div>
+    <article class="featured-paper">
+      <p id="featureMeta" class="paper-meta"></p>
+      <h3 id="featureTitle" dir="auto">从书架开始阅读</h3>
+      <p id="featureExcerpt" class="feature-excerpt" dir="auto">选择一本书或一篇外刊，即可在这里阅读正文。</p>
+      <button class="primary" type="button" id="featureRead" hidden>开始阅读 →</button>
+    </article>
+    <div class="paper-bottom"><button class="text-action" id="browseShelf">浏览书架</button><button class="text-action" id="importFromHome">导入自己的文章</button></div>
+  </div>
+  <div class="inline-reader" id="readerModal" role="region" aria-labelledby="readerTitle"><section class="reader"><header class="reader-head"><div class="reader-title" id="readerTitle">文章阅读</div><div class="reader-tools"><button class="tool-btn" id="saveWordBtn" onclick="saveSelectedWord()">加入生词本</button><button class="tool-btn" onclick="changeFont(-1)">A−</button><button class="tool-btn" onclick="changeFont(1)">A＋</button><select class="tool-select" id="fontSize" aria-label="阅读字号" onchange="setFont(this.value)"><option value="14">14 px</option><option value="16" selected>16 px</option><option value="18">18 px</option><option value="20">20 px</option><option value="22">22 px</option><option value="24">24 px</option></select><label class="reader-leading">行距 <select id="readerLeading" class="tool-select" aria-label="阅读行距"><option value="1.5">紧凑</option><option value="1.9">标准</option><option value="2.3">宽松</option></select></label><div class="swatches" title="文字颜色"><button class="swatch selected" style="background:#334454" data-color="#334454" onclick="setColor(this)"></button><button class="swatch" style="background:#315d45" data-color="#315d45" onclick="setColor(this)"></button><button class="swatch" style="background:#315b91" data-color="#315b91" onclick="setColor(this)"></button><button class="swatch" style="background:#765044" data-color="#765044" onclick="setColor(this)"></button><button class="swatch" style="background:#20252b" data-color="#20252b" onclick="setColor(this)"></button></div><button class="close" onclick="closeReader()" aria-label="关闭阅读器">×</button></div></header><nav id="chapterBar" class="chapter-bar" aria-label="章节和页码" hidden>
+  <label for="bookChapters">章节</label><select id="bookChapters" class="tool-select"></select>
+  <button type="button" id="previousPage" class="tool-btn">上一页</button>
+  <button type="button" id="nextPage" class="tool-btn">下一页</button>
+</nav><div id="readerSource" class="reader-source" hidden></div><label id="readerTranslations" class="reader-translations" hidden>同篇译本 <select class="tool-select" aria-label="切换同篇译本"></select></label><div id="syncConflict" class="reader-feedback" hidden>另一台设备也保存了阅读位置。
+<button id="useRemoteMark" type="button" class="soft">读云端位置</button> <button id="keepLocalMark" type="button" class="soft">保留此位置</button></div>
+<article class="reader-content" id="readerContent"></article><div class="reader-feedback" id="readerStatus" role="status"></div><footer class="reader-foot"><button type="button" class="tool-btn" id="openInsights">精读分析</button><button class="tool-btn" id="saveMaterial">稍后读</button><button class="tool-btn" id="downloadChapter" type="button">保存离线</button><button class="tool-btn" id="nightReader" aria-pressed="false" type="button">夜间</button><button class="tool-btn" id="shareReading" type="button">分享续读位置</button><span id="progressLabel">阅读位置将自动保存</span></footer></section></div>
+
 </section>
-<div class="workspace"><section class="panel"><div class="panel-head"><h2 class="panel-title">我的文章</h2><button class="soft" onclick="loadArticles()">刷新列表</button></div><div class="muted">导入文章，或从已保存的内容中选择一篇开始阅读。</div><label class="field-label" for="title">文章标题</label><input class="field" id="title" placeholder="例如：Why Sleep Matters"><label class="field-label" for="content">文章正文</label><textarea class="field textarea" id="content" placeholder="在这里粘贴文章正文……"></textarea><button class="primary full" id="importBtn" onclick="importArticle()">保存文章</button>
-<div class="upload-card">
-  <div class="upload-title">或导入文档</div>
-  <div class="muted">支持 Word、PDF 和 TXT，单个文件最大 20 MB</div>
-  <input class="field" id="articleFile" type="file" accept=".docx,.pdf,.txt,.text">
-  <button class="soft full" id="uploadBtn" onclick="uploadArticleFile()">上传并导入</button>
+<aside class="desk-assistant" id="assistantPane" aria-label="知阅助手">
+  <div class="rail-title"><h2>知阅助手</h2><span class="model-state" id="aiState" role="status">正在连接</span></div>
+  <p class="chat-hint" id="selected">选一篇材料，可结合原文提问。</p>
+  <div id="chatlog" class="chatlog" role="log" aria-label="问答记录" aria-live="polite"></div>
+  <div class="composer">
+    <div class="quick"><button class="soft" data-prompt="请解释这段的主要意思。">解释这段</button><button class="soft" data-prompt="请讲解这段中值得学习的词语。">学词语</button></div>
+    <form id="chatForm">
+      <label class="sr-only" for="message">向知阅助手提问</label>
+      <textarea class="field" id="message" rows="3" maxlength="800" placeholder="例如，这里的 it 指代什么？"></textarea>
+      <button class="primary" id="sendBtn" type="submit" disabled>发送 ↗</button>
+    </form>
+    <div id="status" class="status" role="status"></div>
+  </div>
+</aside>
+</main>
 </div>
-<div id="importStatus" class="toast"></div><label class="field-label" for="articleFilter">按标题筛选</label><input class="field" id="articleFilter" placeholder="输入标题关键词" oninput="loadArticles()"><label class="field-label" for="topicFilter">按主题筛选</label><select class="field" id="topicFilter" onchange="loadArticles()"><option value="">全部主题</option><option value="technology">科技</option><option value="health">健康</option><option value="environment">环境</option><option value="economics">经济</option><option value="general">其他</option></select><label class="difficulty-filter">文章难度 <select class="tool-select" id="articleDifficulty"><option value="">全部</option><option value="1">1 · 入门</option><option value="2">2 · 基础</option><option value="3">3 · 进阶</option><option value="4">4 · 较难</option><option value="5">5 · 高阶</option></select></label><div class="panel-head" style="margin-top:22px"><h3 class="panel-title" style="font-size:13px">已保存</h3><span class="muted" id="articleCount">0 篇</span></div><div id="articles" class="article-list"><div class="muted">正在读取文章……</div></div></section>
-<section class="panel chat-panel"><div class="chat-head"><div><h2 class="panel-title">知阅助手</h2><div class="muted" style="margin-top:5px">围绕文章提问，获取有依据的讲解与分析</div></div><span class="online">● 已就绪</span></div><div class="chat-hint" id="selected">尚未选择文章。你也可以直接提出问题。</div><div id="chatlog" class="chatlog"><div class="msg bot" onclick="openReader(this)"><div class="markdown-body"><p>你好，欢迎回来。</p><p>我可以陪你精读文章、理解词汇、拆解长难句，也可以梳理文章的核心观点。选择一篇文章，告诉我你想了解什么吧。</p></div><div class="read-hint">点击放大阅读</div></div></div><div class="composer"><div class="composer-row"><textarea class="field textarea" id="message" placeholder="例如：请总结这篇文章的核心观点，并解释三个重点词汇。" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendMessage()}"></textarea><button class="primary" id="sendBtn" onclick="sendMessage()">发送 ↗</button></div><div class="quick"><button class="soft" onclick="quick('请总结当前选中文章的核心观点、论证结构和中文摘要。')">文章总结</button><button class="soft" onclick="quick('请解释当前选中文章中最值得学习的三个词汇，并结合原句说明。')">重点词汇</button><button class="soft" onclick="quick('请分析当前选中文章中最复杂的长难句。')">长难句分析</button><button class="soft" onclick="quick('请搜索我的文章库，找到一篇关于科技或健康的文章并读取正文。')">查找文章</button></div><div id="status" class="status">正在连接阅读服务……</div></div></section></div></main>
-<aside class="rightcol"><section class="side-card"><h3 class="side-title">阅读提示</h3><div class="activity"><strong>先读完整段落</strong><small>先把握段落主旨，再回看陌生词汇。</small></div><div class="activity"><strong>关注句间关系</strong><small>留意转折、因果和举例等逻辑信号。</small></div><div class="activity"><strong>把收获留下来</strong><small>将重要词汇和阅读观点保存到学习记录。</small></div></section></aside></div></div></div>
+<dialog class="study-dialog" id="importDialog" aria-labelledby="importHeading">
+  <header class="study-row"><h2 id="importHeading">导入文章</h2><button type="button" class="soft" onclick="this.closest('dialog').close()">关闭</button></header>
+  <label class="field-label" for="title">文章标题</label><input class="field" id="title">
+  <label class="field-label" for="content">文章正文</label><textarea class="field textarea" id="content" rows="5"></textarea>
+  <button class="primary full" id="importBtn" onclick="importArticle()">保存并阅读</button>
+  <div class="upload-card"><label class="field-label" for="articleFile">或选择 Word、PDF、TXT 文档（最大 20 MB）</label><input class="field" id="articleFile" type="file" accept=".docx,.pdf,.txt,.text"><button class="soft full" id="uploadBtn" onclick="uploadArticleFile()">上传并阅读</button></div>
+  <p id="importStatus" role="status"></p>
+</dialog>
 <dialog class="study-dialog" id="recommendDialog" aria-labelledby="recommendTitle"><header class="study-row"><h2 id="recommendTitle">适合我的文章</h2><button type="button" class="soft" onclick="this.closest('dialog').close()">关闭</button></header><div class="study-actions"><label class="difficulty-filter">目标难度 <select id="recommendTarget"><option value="1">1 · 入门</option><option value="2">2 · 基础</option><option value="3" selected>3 · 进阶</option><option value="4">4 · 较难</option><option value="5">5 · 高阶</option></select></label><label class="difficulty-filter">语种 <select id="recommendLanguage"><option value="">全部</option></select></label></div><p id="recommendStatus" role="status"></p><div id="recommendedArticles"></div></dialog>
 <dialog class="study-dialog" id="insightsDialog" aria-labelledby="insightsTitle"><header class="study-row"><h2 id="insightsTitle">精读分析</h2><button id="closeInsights" class="soft">关闭</button></header>
 <p id="insightsStatus" role="status"></p><h3>文中关键词</h3><div class="study-actions" id="keywordList"></div>
@@ -72,13 +131,6 @@
   <form id="accountForm"><div id="accountFields"></div><button class="primary account-submit" type="submit">登录</button></form>
   <div id="accountActions" class="study-actions"></div><p role="status" id="accountMessage"></p>
 </dialog>
-<div class="modal" id="readerModal" role="dialog" aria-modal="true" aria-labelledby="readerTitle" onclick="if(event.target===this)closeReader()"><section class="reader"><header class="reader-head"><div class="reader-title" id="readerTitle">文章阅读</div><div class="reader-tools"><button class="tool-btn" id="saveWordBtn" onclick="saveSelectedWord()">加入生词本</button><button class="tool-btn" onclick="changeFont(-1)">A−</button><button class="tool-btn" onclick="changeFont(1)">A＋</button><select class="tool-select" id="fontSize" aria-label="阅读字号" onchange="setFont(this.value)"><option value="14">14 px</option><option value="16" selected>16 px</option><option value="18">18 px</option><option value="20">20 px</option><option value="22">22 px</option><option value="24">24 px</option></select><label class="reader-leading">行距 <select id="readerLeading" class="tool-select" aria-label="阅读行距"><option value="1.5">紧凑</option><option value="1.9">标准</option><option value="2.3">宽松</option></select></label><div class="swatches" title="文字颜色"><button class="swatch selected" style="background:#334454" data-color="#334454" onclick="setColor(this)"></button><button class="swatch" style="background:#315d45" data-color="#315d45" onclick="setColor(this)"></button><button class="swatch" style="background:#315b91" data-color="#315b91" onclick="setColor(this)"></button><button class="swatch" style="background:#765044" data-color="#765044" onclick="setColor(this)"></button><button class="swatch" style="background:#20252b" data-color="#20252b" onclick="setColor(this)"></button></div><button class="close" onclick="closeReader()" aria-label="关闭阅读器">×</button></div></header><nav id="chapterBar" class="chapter-bar" aria-label="章节和页码" hidden>
-  <label for="bookChapters">章节</label><select id="bookChapters" class="tool-select"></select>
-  <button type="button" id="previousPage" class="tool-btn">上一页</button>
-  <button type="button" id="nextPage" class="tool-btn">下一页</button>
-</nav><div id="readerSource" class="reader-source" hidden></div><label id="readerTranslations" class="reader-translations" hidden>同篇译本 <select class="tool-select" aria-label="切换同篇译本"></select></label><div id="syncConflict" class="reader-feedback" hidden>另一台设备也保存了阅读位置。
-<button id="useRemoteMark" type="button" class="soft">读云端位置</button> <button id="keepLocalMark" type="button" class="soft">保留此位置</button></div>
-<article class="reader-content" id="readerContent"></article><div class="reader-feedback" id="readerStatus" role="status"></div><footer class="reader-foot"><button type="button" class="tool-btn" id="openInsights">精读分析</button><button class="tool-btn" id="saveMaterial">稍后读</button><button class="tool-btn" id="downloadChapter" type="button">保存离线</button><button class="tool-btn" id="nightReader" aria-pressed="false" type="button">夜间</button><button class="tool-btn" id="shareReading" type="button">分享续读位置</button><span id="progressLabel">阅读位置将自动保存</span><span>Esc 关闭</span></footer></section></div>
 <script>
 const API='/api/v1';let selected=null,currentReader=null,readerFont=16,readerColor='#334454';
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
@@ -101,10 +153,7 @@ async function request(url,opts={}){
   }
   return j;
 }
-async function health(){try{await request(API+'/system/health');const a=await request(API+'/system/ai-health');document.querySelector('#status').textContent=a.data.configured?'阅读服务已连接':'服务已连接，请先配置模型密钥';}catch(e){document.querySelector('#status').textContent='连接失败：'+e.message}}
-let articleRequest=0;
-async function loadArticles(){const serial=++articleRequest;try{const q=document.querySelector('#articleFilter')?.value.trim()||'';const category=document.querySelector('#topicFilter')?.value||'';const params=new URLSearchParams();if(q)params.set('title',q);if(category)params.set('category',category);const level=document.querySelector('#articleDifficulty').value;if(level){params.set('difficulty_min',level);params.set('difficulty_max',level)}const rows=await request(API+'/articles'+(params.toString()?'?'+params:''));if(serial!==articleRequest)return;const box=document.querySelector('#articles');box.innerHTML='';document.querySelector('#articleCount').textContent=rows.length+' 篇';rows.forEach(a=>{const d=document.createElement('div');d.className='article'+(selected&&selected.id===a.id?' active':'');const n=document.createElement('div');n.className='article-name';n.textContent=a.title;const m=document.createElement('div');m.className='article-meta';m.textContent=(a.category||'未分类')+' · '+(a.source_name||'本地文章')+' · '+(a.difficulty_level?'难度 '+a.difficulty_level+'/5':'难度待评估');const open=document.createElement('button');open.className='soft';open.style.marginTop='8px';open.textContent='打开阅读';open.onclick=(ev)=>{ev.stopPropagation();selected=a;openArticle(a.id)};d.append(n,m,open);d.onclick=()=>{selected=a;document.querySelector('#selected').textContent='当前文章：'+a.title+'。提问时将优先参考这篇文章。';loadArticles()};box.appendChild(d)});if(!rows.length)box.textContent='没有符合条件的文章。'}catch(e){if(serial===articleRequest)document.querySelector('#articles').textContent='读取失败：'+e.message}}
-async function importArticle(){const title=document.querySelector('#title').value.trim(),content=document.querySelector('#content').value.trim();if(!title||!content){alert('请填写标题和正文');return}const b=document.querySelector('#importBtn');b.disabled=true;try{const a=await request(API+'/articles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,content,source_type:'upload',source_name:'本地导入',category:'general'})});selected=a;document.querySelector('#selected').textContent='当前文章：'+a.title;document.querySelector('#importStatus').textContent='已保存';document.querySelector('#content').value='';await loadArticles()}catch(e){document.querySelector('#importStatus').textContent='保存失败：'+e.message}finally{b.disabled=false}}
+async function importArticle(){const title=document.querySelector('#title').value.trim(),content=document.querySelector('#content').value.trim();if(!title||!content){alert('请填写标题和正文');return}const b=document.querySelector('#importBtn');b.disabled=true;try{const a=await request(API+'/articles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,content,source_type:'upload',source_name:'本地导入',category:'general'})});selected=a;document.querySelector('#selected').textContent='当前文章：'+a.title;document.querySelector('#importStatus').textContent='已保存';document.querySelector('#content').value='';await completeImport(a)}catch(e){document.querySelector('#importStatus').textContent='保存失败：'+e.message}finally{b.disabled=false}}
 
 async function uploadArticleFile(){
   const input=document.querySelector('#articleFile'),file=input.files?.[0];
@@ -118,7 +167,7 @@ async function uploadArticleFile(){
     selected=result;
     document.querySelector('#selected').textContent='当前文章：'+result.title+'。提问时将优先参考这篇文章。';
     document.querySelector('#importStatus').textContent='文档已提取并导入文章库。';
-    input.value='';await loadArticles();
+    input.value='';await completeImport(result);
   }catch(e){document.querySelector('#importStatus').textContent='导入失败：'+e.message}
   finally{btn.disabled=false}
 }
@@ -145,18 +194,16 @@ async function saveSelectedWord(){
     document.querySelector('#readerStatus').textContent='已保存到生词本，并关联原文句子。';
   }catch(e){document.querySelector('#readerStatus').textContent='保存失败：'+e.message}
 }
-function quick(s){document.querySelector('#message').value=s;sendMessage()}
-async function sendMessage(){const input=document.querySelector('#message'),msg=input.value.trim();if(!msg)return;input.value='';addUser(msg);const b=document.querySelector('#sendBtn');b.disabled=true;document.querySelector('#status').textContent='正在整理回答……';try{const payload={message:msg,context:selected?{article_id:selected.id,article_title:selected.title}:{}};const task=await request(API+'/agent/tasks',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
-// Exactly one assistant message per task. The API supplies the body and the execution footer together.
-addAnswer(task.message||'本次没有生成可显示的回答。');if(task.status==='needs_input')document.querySelector('#status').textContent='这项操作需要你的确认后才能继续。';else document.querySelector('#status').textContent='本次处理已结束 · '+task.status;
-}catch(e){addAnswer('**暂时无法完成请求**\n\n'+e.message+'\n\n请检查服务连接和模型配置。');document.querySelector('#status').textContent='处理失败'}finally{b.disabled=false;input.focus()}}
 function openReader(el){LinguaReader.answer(el)}
 function closeReader(){LinguaReader.close()}
 function changeFont(n){LinguaReader.setStyle({font:readerFont+n})}
 function setFont(v){LinguaReader.setStyle({font:Number(v)})}
 function setColor(el){LinguaReader.setStyle({color:el.dataset.color})}
-document.addEventListener('keydown',e=>{if(e.key==='Escape')closeReader()});health();
+document.addEventListener('keydown', e => { if (e.key==='Escape' && !document.querySelector('dialog[open]') && document.getElementById('readerModal').contains(document.activeElement)) closeReader(); });
 </script>
+<script src="/assets/workspace.js"></script>
+<script defer src="/assets/presence.js"></script>
+<script defer src="/assets/welcome.js"></script>
 <script src="/assets/account.js"></script>
 <script src="/assets/bookmarks.js"></script>
 <script src="/assets/reader.js"></script>
