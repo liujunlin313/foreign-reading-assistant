@@ -55,6 +55,8 @@ def private_snapshot():
         path = Path(work) / "accounts.sqlite"
         with sqlite3.connect(LEARNING.as_uri() + "?mode=ro", uri=True) as src, sqlite3.connect(path) as dst:
             src.backup(dst)
+            # The archive streams a single file. Fold snapshot edits into it even when the source uses WAL.
+            dst.execute("PRAGMA journal_mode=DELETE")
             if dst.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='account_avatars'").fetchone():
                 # Embed private thumbnails in this snapshot for restoration on a different host.
                 sys.path.insert(0, str(LEARNING.parent.parent))

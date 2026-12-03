@@ -18,6 +18,32 @@
   };
   const captions = {username:'用户名',password:'密码',claim_code:'原电脑生成的书库认领码',email:'邮箱',code:'邮件中的 8 位验证码',new_password:'新密码'};
   let user = null, mode = 'login', email = '', smtp = false;
+  let portraitVersion = 0;
+  function applyAvatar(avatar) {
+    if (!user) return;
+    portraitVersion++;
+    user.avatar = avatar;
+    LinguaAvatar.badge(button, user);
+    const key = 'lingua.user.' + user.id + '.offline-auth';
+    const cached = read(key);
+    if (cached?.user?.id === user.id) save(key, {...cached,user});
+    sessionStorage.setItem('lingua.session', JSON.stringify(user));
+  }
+  async function refreshAvatar() {
+    if (!user || document.hidden) return;
+    const id = user.id, version = portraitVersion;
+    try {
+      const response = await fetch(API + '/auth/me', {cache:'no-store'});
+      if (!response.ok) return;
+      const {user: fresh} = await response.json();
+      if (fresh?.id === id && user?.id === id && version === portraitVersion &&
+          fresh.avatar?.url !== user.avatar?.url) {
+        applyAvatar(fresh.avatar);
+        if (dialog.open && mode === 'manage') panel(mode);
+      }
+    } catch { /* The last confirmed portrait remains available offline. */ }
+  }
+  document.addEventListener('visibilitychange', refreshAvatar);
   function node(tag, value) {
     const el = document.createElement(tag);
     el.textContent = value;
@@ -34,6 +60,7 @@
     submit.hidden=next==='manage';
     if(next==='manage') {
       document.getElementById('accountTitle').textContent='账号设置';
+      fields.append(LinguaAvatar.picker(user, applyAvatar));
       fields.append(node('p',user.username),node('p',user.email || '尚未绑定恢复邮箱'));
       action(user.email?'更换绑定邮箱':'绑定邮箱',()=>panel('bind'));
       action('认领旧电脑书库',()=>panel('claim'));
@@ -133,7 +160,7 @@
       const offline=last&&read('lingua.user.'+last+'.offline-auth');
       if(offline?.until>Date.now() && offline.user?.id===last && localStorage.getItem('lingua.actor')===last)user=offline.user;
     }
-    button.textContent=user?user.username+' · 账号':'登录 / 注册';
+    LinguaAvatar.badge(button, user);
     if(verified && !user && !sessionStorage.getItem('lingua.guest-browsing')){
       show();
       dialog.addEventListener('close',()=>sessionStorage.setItem('lingua.guest-browsing','1'),{once:true});
