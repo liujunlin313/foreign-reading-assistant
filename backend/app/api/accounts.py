@@ -15,6 +15,7 @@ from app.core.identity import COOKIE, active_user, current_user_id, digest
 from app.models.accounts import AccountChallenge, AccountCredential, LoginSession
 from app.models.entities import User, uid
 from app.services import account_security as security
+from app.services.login_history import record_login
 
 router = APIRouter(prefix="/auth", tags=["accounts"])
 SESSION_SECONDS = 14 * 86400
@@ -72,7 +73,7 @@ def public_user(db, user_id):
     return {"id": user.id, "username": user.username, "email": credential.verified_email}
 
 
-def start_session(db, user_id, request, response):
+def start_session(db, user_id, request, response, action="login"):
     now = int(time.time())
     token = secrets.token_urlsafe(32)
     db.execute(delete(LoginSession).where(LoginSession.expires_at <= now))
@@ -80,6 +81,7 @@ def start_session(db, user_id, request, response):
     if old:
         db.execute(delete(LoginSession).where(LoginSession.digest == digest(old)))
     db.add(LoginSession(user_id=user_id, digest=digest(token), expires_at=now + SESSION_SECONDS))
+    record_login(db, user_id, request, action)
     db.commit()
     response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True, samesite="lax",
                         secure=settings.cookie_secure or request.url.scheme == "https", path="/")
@@ -115,7 +117,7 @@ def register(payload: Register, request: Request, response: Response, db: Sessio
         db.flush()
         db.add(AccountCredential(user_id=user.id, password_hash=security.password_hash(payload.password)))
         db.flush()
-        return start_session(db, user.id, request, response)
+        return start_session(db, user.id, request, response, "register")
     except IntegrityError as exc:
         db.rollback()
         raise HTTPException(409, "用户名已使用或原账号已认领") from exc
@@ -198,7 +200,32 @@ def reset_password(payload: Reset, request: Request, db: Session = Depends(get_d
     if not row:
         raise HTTPException(400, "验证码无效或已过期")
     security.consume_challenge(db, f"reset:{row.user_id}:{payload.email}", payload.code)
-    row.password_hash = security.password_hash(payload.new_password)
+    replace_password(db, row, payload.new_password)
+    return {"ok": True}
+
+
+def replace_password(db, row, password):
+    row.password_hash = security.password_hash(password)
+    challenges = [digest("admin-reset:" + row.user_id)]
+    if row.verified_email:
+        challenges.append(digest(f"reset:{row.user_id}:{row.verified_email}"))
+    db.execute(delete(AccountChallenge).where(AccountChallenge.key.in_(challenges)))
     db.execute(delete(LoginSession).where(LoginSession.user_id == row.user_id))
     db.commit()
+
+
+class AdminRecovery(BaseModel):
+    username: str = Field(min_length=3, max_length=40)
+    recovery_code: str = Field(min_length=12, max_length=80)
+    new_password: str = Field(min_length=10, max_length=128)
+
+
+@router.post("/password/recover")
+def recover_with_admin_code(payload: AdminRecovery, request: Request, db: Session = Depends(get_db)):
+    security.budget(db, "admin-recovery:" + ip(request), 30, 600)
+    account = db.scalar(select(AccountCredential).join(User).where(User.username == payload.username.strip().casefold()))
+    if not account:
+        raise HTTPException(400, "恢复码无效或已过期")
+    security.consume_challenge(db, "admin-reset:" + account.user_id, payload.recovery_code.strip())
+    replace_password(db, account, payload.new_password)
     return {"ok": True}

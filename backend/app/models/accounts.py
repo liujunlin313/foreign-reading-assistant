@@ -1,5 +1,5 @@
 """Account private credentials, expiring sessions and one-time challenges."""
-from sqlalchemy import ForeignKey, Integer, String
+from sqlalchemy import ForeignKey, Index, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -32,3 +32,21 @@ class RequestBudget(Base):
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     count: Mapped[int] = mapped_column(Integer)
     expires_at: Mapped[int] = mapped_column(Integer, index=True)
+
+
+class LoginEvent(Base):
+    __tablename__ = "account_login_events"
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    occurred_at: Mapped[int] = mapped_column(Integer, index=True)
+    ip: Mapped[str] = mapped_column(String(64))
+    device: Mapped[str] = mapped_column(String(100))
+    action: Mapped[str] = mapped_column(String(16))
+    __table_args__ = (Index("ix_account_login_events_user_time", "user_id", "occurred_at", "id"),)
+
+
+class AdminTicket(Base):
+    __tablename__ = "local_admin_tickets"
+    digest: Mapped[str] = mapped_column(String(64), primary_key=True)
+    purpose: Mapped[str] = mapped_column(String(12))
+    expires_at: Mapped[int] = mapped_column(Integer)

@@ -3,6 +3,7 @@ from fastapi import Depends, FastAPI
 from app.api.bookmarks import router as bookmarks_router
 from app.api.presence import router as presence_router
 from app.api.accounts import router as accounts_router
+from app.api.admin import router as admin_router
 from app.core.identity import bind_identity
 from fastapi.staticfiles import StaticFiles
 from app.api.insights import recommendations_router, router as insights_router
@@ -37,6 +38,7 @@ app.mount("/assets", StaticFiles(directory=Path(__file__).parent / "static" / "a
 app.include_router(bookmarks_router, prefix="/api/v1")
 app.include_router(presence_router, prefix="/api/v1")
 app.include_router(accounts_router, prefix="/api/v1")
+app.include_router(admin_router)
 app.include_router(insights_router, prefix="/api/v1")
 app.include_router(recommendations_router, prefix="/api/v1")
 app.include_router(context_ai_router, prefix="/api/v1")

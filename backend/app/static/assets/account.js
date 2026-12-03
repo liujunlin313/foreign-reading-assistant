@@ -13,6 +13,7 @@
     bind: ['绑定邮箱','发送验证码','/auth/email/request',['email','password']],
     verify: ['验证邮箱','确认绑定','/auth/email/verify',['email','code']],
     reset: ['找回密码','发送验证码','/auth/password/request',['email']],
+    recover: ['用管理员恢复码重置密码','保存新密码','/auth/password/recover',['username','recovery_code','new_password']],
     confirm: ['重置密码','保存新密码','/auth/password/reset',['email','code','new_password']]
   };
   const captions = {username:'用户名',password:'密码',claim_code:'原电脑生成的书库认领码',email:'邮箱',code:'邮件中的 8 位验证码',new_password:'新密码'};
@@ -42,7 +43,7 @@
     const [heading, CTA, , names] = forms[next];
     document.getElementById('accountTitle').textContent=heading; submit.textContent=CTA;
     for(const name of names){
-      const label=node('label',captions[name]), input=document.createElement('input');
+      const label=node('label',name==='recovery_code'?'管理员给你的恢复码':captions[name]), input=document.createElement('input');
       label.className='field-label'; input.className='field'; input.name=name; input.required=true;
       input.type=name==='email'?'email':name.includes('password')?'password':'text';
       const creating = ['register','claim'].includes(next);
@@ -58,7 +59,8 @@
     if(['bind','reset'].includes(next)&&!smtp) state.textContent='本站尚未配置发信服务。请联系管理员启用邮件投递。';
     if(next==='login'){action('创建账号',()=>panel('register'));action('忘记密码',()=>panel('reset'));action('认领旧书库',()=>panel('claim'));}
     if(next==='claim')action('返回',()=>panel(user?'manage':'login'));
-    if(['register','reset','confirm'].includes(next))action('返回登录',()=>panel('login'));
+    if(next==='reset')action('使用管理员恢复码',()=>panel('recover'));
+    if(['register','reset','recover','confirm'].includes(next))action('返回登录',()=>panel('login'));
     if(next==='verify')action('重新发码',()=>panel('bind'));
     if(next==='confirm')action('重新发码',()=>panel('reset'));
   }

@@ -1,0 +1,15 @@
+:root {color-scheme:light;font:16px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;color:#193a30;background:#f7f8f2}
+* {box-sizing:border-box} body {margin:0} [hidden] {display:none!important}
+header,.head,footer,form {display:flex;align-items:center;gap:12px} header {justify-content:space-between;border-bottom:1px solid #d8e1d6;padding:14px clamp(16px,5vw,76px)}
+header a {font:700 22px Georgia,serif;color:inherit;text-decoration:none} header i {font-size:16px;color:#63786a}
+main {max-width:1210px;padding:32px clamp(16px,4vw,48px);margin:auto}
+h1,h2,h3 {line-height:1.25} h1 {font-size:30px;margin:0} h2 {margin:0;font-size:21px} h3 {font-size:16px}
+button,input {font:inherit;border-radius:7px;padding:7px 12px;border:1px solid #aabcac;background:white;color:inherit} button {cursor:pointer} button:disabled {opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible {outline:3px solid #b69c56;outline-offset:2px} #search button,#issue {background:#284c3e;color:#fff}
+form {margin:22px 0 14px;flex-wrap:wrap} input {max-width:100%} .scroll {overflow-x:auto}
+table {border-collapse:collapse;width:100%;background:#fff} th,td {padding:12px 10px;border-bottom:1px solid #dce5da;text-align:left;white-space:nowrap} th {background:#edf2e8;color:#42594b;font-size:14px}
+footer {justify-content:flex-end;margin-top:16px} footer span {margin-right:auto} #status,#detailStatus,#recovery p {color:#52685d}
+dialog {width:min(600px,94vw);max-height:85dvh;overflow:auto;border:1px solid #ccdacb;border-radius:14px;padding:22px;color:inherit} dialog::backdrop {background:rgb(24 46 39 / .42)}
+.head {justify-content:space-between} .event {padding:10px 0;border-bottom:1px solid #e0e7de} .event strong {display:block} .event small {color:#4b6254;font-variant-numeric:tabular-nums}
+#recovery {margin-top:22px} #code:not(:empty) {display:block;margin-top:12px;padding:10px;background:#eef3e5;overflow-wrap:anywhere;font-family:monospace}
+.sr {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)} @media(max-width:520px){main{padding:20px 12px}form{gap:6px}input{width:48%}th,td{padding:9px}}

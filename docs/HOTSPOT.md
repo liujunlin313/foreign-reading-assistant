@@ -88,3 +88,9 @@ GitHub 原生 PR 通知由每个用户的订阅设置控制。提交标题使用
 ~~~powershell
 docker compose --env-file .reader-local/db.env --env-file .reader-local/app.env --env-file .reader-local/network.env exec web python -m scripts.claim_local_account
 ~~~
+
+## 在主机查看账号
+
+在仓库根目录运行 `.\admin.ps1`。主机会打开本机账号管理页，一次性入口两分钟有效，管理会话持续三十分钟。点用户名旁的「查看」可查最近 90 天的登录时间、来源 IP、设备与浏览器。旧账号从升级后的首次登录开始记录。若网络经过地址转换，界面显示服务端实际收到的来源地址。
+
+账号列表显示密码设置状态。要帮助读者恢复账号，在该读者详情中生成一次性恢复码，交给本人在登录页选择「忘记密码 → 使用管理员恢复码」。恢复码十分钟有效，重置成功后，之前登录的设备需要重新登录。

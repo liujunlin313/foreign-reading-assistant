@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="zh-CN"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>账号管理 · 知阅</title><link rel="stylesheet" href="/assets/admin.css">
+<script defer src="/assets/admin.js"></script>
+</head><body>
+<header><a href="/">知阅 <i lang="en">LinguaFlow</i></a><button id="logout" type="button" hidden>退出管理</button></header>
+<main><h1>账号管理</h1><p id="status" role="status">正在验证本机管理会话…</p>
+<section id="accounts" hidden>
+  <form id="search"><label for="query">用户名</label><input type="search" id="query" maxlength="80" placeholder="输入用户名"><button>查找</button></form>
+  <div class="scroll"><table><caption class="sr">读者账号与最近一次登录</caption><thead><tr><th>用户名</th><th>密码状态</th><th>最近登录</th><th>来源 IP</th><th>设备和浏览器</th><th>操作</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <footer><span id="count"></span><button type="button" id="prev">上一页</button><button type="button" id="next">下一页</button></footer>
+</section></main>
+<dialog id="details" aria-labelledby="title"><div class="head"><h2 id="title"></h2><button type="button" id="close">关闭</button></div>
+  <p id="detailStatus" role="status"></p><div id="events"></div><button type="button" id="more" hidden>更多记录</button>
+  <section id="recovery" hidden><h3>密码恢复</h3><p>生成后交给账号本人。对方可在「忘记密码 → 使用管理员恢复码」设置新密码。</p>
+    <button type="button" id="issue">生成一次性恢复码</button><output id="code" aria-live="polite"></output>
+  </section>
+</dialog></body></html>
