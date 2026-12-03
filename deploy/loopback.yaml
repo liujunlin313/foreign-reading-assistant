@@ -1,0 +1,5 @@
+# A host-only desktop entrance alongside the LAN gateway. Selected for non-loopback LAN_IP.
+services:
+  gateway:
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8780}:80"

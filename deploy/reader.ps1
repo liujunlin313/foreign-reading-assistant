@@ -1,10 +1,11 @@
 param(
-    [ValidateSet('start','prepare','links','status','stop')][string]$Action = 'start',
+    [ValidateSet('start','prepare','links','status','stop','desktop-idle')][string]$Action = 'start',
     [string]$LanIp,
     [switch]$LocalOnly,
     [switch]$OpenFirewall,
     [ValidateRange(1,65535)][int]$HttpPort = 8780,
-    [ValidateRange(1,65535)][int]$HttpsPort = 8443
+    [ValidateRange(1,65535)][int]$HttpsPort = 8443,
+    [Guid]$DesktopSession = [Guid]::Empty
 )
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -12,11 +13,16 @@ $state = Join-Path $root '.reader-local'
 $cred = Join-Path $state 'db.env'
 $net = Join-Path $state 'network.env'
 $app = Join-Path $state 'app.env'
+$owner = Join-Path $state 'desktop-owner.txt'
 function Write-Utf8($path, $value) {
     [IO.File]::WriteAllText($path, $value, [Text.UTF8Encoding]::new($false))
 }
 function Compose {
-    & docker compose --env-file $cred --env-file $app --env-file $net -f (Join-Path $root 'compose.yaml') @args
+    $files = @('-f', (Join-Path $root 'compose.yaml'))
+    if ((ConvertFrom-StringData (Get-Content $net -Raw)).LAN_IP -ne '127.0.0.1') {
+        $files += @('-f', (Join-Path $PSScriptRoot 'loopback.yaml'))
+    }
+    & docker compose --env-file $cred --env-file $app --env-file $net @files @args
     if ($LASTEXITCODE -ne 0) { throw "Docker Compose failed (exit $LASTEXITCODE)." }
 }
 function Start-DockerEngine {
@@ -58,7 +64,17 @@ function Show-Links {
     Compose cp 'gateway:/data/caddy/pki/authorities/local/root.crt' (Join-Path $state 'reader-ca.crt')
     Write-Host "Share links and QR: $(Join-Path $state 'join.html')"
 }
-if ($Action -in @('prepare','start')) {
+function Check-DesktopIdle {
+    if ($DesktopSession -eq [Guid]::Empty -or !(Test-Path -LiteralPath $owner) -or
+        ([IO.File]::ReadAllText($owner) -ne $DesktopSession.ToString())) { return 'released' }
+    if (!(Compose ps --status running --quiet web)) { return 'released' }
+    $seconds = Compose exec -T web python -m app.core.presence
+    if (([int]$seconds) -lt 180) { return 'active' }
+    Compose stop | Out-Null
+    Write-Utf8 $owner ''
+    return 'stopped'
+}
+function Start-Reader {
     [void][IO.Directory]::CreateDirectory($state)
     if (!(Test-Path $cred)) {
         $bytes = New-Object byte[] 32
@@ -76,7 +92,8 @@ if ($Action -in @('prepare','start')) {
         elseif ($addresses.Count -eq 1) { $LanIp = $addresses[0] }
         elseif (!$addresses.Count) { $LanIp = '127.0.0.1' }
         else {
-            $wifi = @(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' -and $_.NdisPhysicalMedium -in @(1,9,'WirelessLan','Native802_11') })
+            $wifi = @(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' -and
+                ($_.InterfaceType -eq 71 -or $_.NdisPhysicalMedium -in @(1,9,'WirelessLan','Native802_11')) })
             $wirelessIp = @($choices | Where-Object { $_.InterfaceIndex -in $wifi.ifIndex } | ForEach-Object { $_.IPv4Address.IPAddress })
             if ($wirelessIp.Count -ne 1) { throw "Choose the hotspot address with -LanIp. Available: $($addresses -join ', ')." }
             $LanIp = $wirelessIp[0]
@@ -112,11 +129,18 @@ if ($Action -in @('prepare','start')) {
         $env:DEEPSEEK_API_KEY = $previousKey
     }
     Show-Links
-} else {
+    if ($DesktopSession -ne [Guid]::Empty) {
+        Compose exec -T web python -m app.core.presence --reset
+        Write-Utf8 $owner $DesktopSession.ToString()
+    } else { Write-Utf8 $owner '' }
+}
+function Run-Deployment {
+    if ($Action -in @('prepare','start')) { Start-Reader; return }
+    if ($Action -eq 'desktop-idle') { Check-DesktopIdle; return }
     if (!(Test-Path $net)) {throw 'Start this deployment first.'}
     switch ($Action) {
         'links' { Show-Links }
-        'stop' { Compose stop }
+        'stop' { Compose stop; Write-Utf8 $owner '' }
         'status' {
             Compose ps
             $opts = ConvertFrom-StringData (Get-Content $net -Raw)
@@ -130,3 +154,15 @@ if ($Action -in @('prepare','start')) {
         }
     }
 }
+
+# Serialize starts and the final idle check so an older launcher cannot stop a new session.
+if ($Action -in @('start','prepare','stop','desktop-idle')) {
+    $digest = [Security.Cryptography.SHA256]::Create()
+    try { $id = [BitConverter]::ToString($digest.ComputeHash([Text.Encoding]::UTF8.GetBytes($root.ToUpperInvariant()))) }
+    finally { $digest.Dispose() }
+    $lock = [Threading.Mutex]::new($false, "Local\LinguaReader-$id")
+    try {
+        try { [void]$lock.WaitOne() } catch [Threading.AbandonedMutexException] {}
+        try { Run-Deployment } finally { $lock.ReleaseMutex() }
+    } finally { $lock.Dispose() }
+} else { Run-Deployment }
