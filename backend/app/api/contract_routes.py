@@ -11,6 +11,7 @@ from app.api.lexicon import router as lexicon_router
 from app.api.concordance import router as concordance_router
 from app.api.wordbook import router as wordbook_router
 from app.api.activity import router as activity_router
+from app.api.resume import router as resume_router
 
 from app.api.reviews import router as reviews_router
 
@@ -20,6 +21,7 @@ router.include_router(lexicon_router)
 router.include_router(concordance_router)
 router.include_router(wordbook_router)
 router.include_router(activity_router)
+router.include_router(resume_router)
 
 def pending():
     raise HTTPException(status_code=501, detail="接口契约已定义，业务 Service 尚未接入")

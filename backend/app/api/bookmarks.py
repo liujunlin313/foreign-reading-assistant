@@ -1,5 +1,6 @@
 """Optimistic concurrency for reading locations shared by a user's devices."""
 import json
+import time
 from typing import Literal
 from uuid import UUID
 
@@ -13,7 +14,7 @@ from app.api.routes import verify_source
 from app.core.database import get_db
 from app.services.catalog_access import can_read
 from app.core.identity import current_user_id, digest
-from app.models.bookmarks import Bookmark, BookmarkReceipt
+from app.models.bookmarks import Bookmark, BookmarkReceipt, LastRead
 from app.models.entities import Article, Paragraph, ReadingProgress
 
 router = APIRouter(prefix="/sync/bookmarks", tags=["reading"])
@@ -24,6 +25,7 @@ class BookmarkUpdate(BaseModel):
     event_id: UUID
     base_revision: int = Field(ge=0, le=2147483647)
     location: ReadingLocation
+    read_at_ms: int | None = Field(default=None, gt=0)
 
 
 @router.get("/{kind}/{material_id}")
@@ -77,5 +79,10 @@ def save_bookmark(kind: Kind, material_id: str, payload: BookmarkUpdate, db: Ses
     if not saved.rowcount:
         db.rollback()
         raise HTTPException(409, bookmark(kind, material_id, db))
+    now = time.time_ns() // 1_000_000
+    recorded = min(payload.read_at_ms or now, now)
+    recent = insert(LastRead).values(user_id=user_id, read_at_ms=recorded, location=value)
+    db.execute(recent.on_conflict_do_update(index_elements=["user_id"],
+               set_={"read_at_ms": recorded, "location": value}, where=LastRead.read_at_ms <= recorded))
     db.commit()
     return {"revision": payload.base_revision + 1, "location": value}

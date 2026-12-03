@@ -18,3 +18,10 @@ class BookmarkReceipt(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     event_id: Mapped[str] = mapped_column(String(36), primary_key=True)
     payload_digest: Mapped[str] = mapped_column(String(64))
+
+
+class LastRead(Base):
+    __tablename__ = "reader_last_read"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    read_at_ms: Mapped[int] = mapped_column(Integer)
+    location: Mapped[dict] = mapped_column(JSON)
