@@ -1,4 +1,4 @@
-const CACHE='lingua-public-reader-v9';
+const CACHE='lingua-public-reader-v10';
 const FILES=['/', '/assets/workspace.css','/assets/workspace.js','/assets/welcome.css','/assets/welcome.js','/assets/presence.js', '/assets/reader.css','/assets/learning.css','/assets/account.js','/assets/bookmarks.js','/assets/reader.js','/assets/discovery.js','/assets/catalog.js','/assets/activity.js','/assets/wordbook.js','/assets/translations.js','/assets/offline.js','/assets/review.js','/assets/shelf.js','/assets/insights.js'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

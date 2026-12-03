@@ -66,17 +66,31 @@
     </article>
     <div class="paper-bottom"><button class="text-action" id="browseShelf">浏览书架</button><button class="text-action" id="importFromHome">导入自己的文章</button></div>
   </div>
-  <div class="inline-reader" id="readerModal" role="region" aria-labelledby="readerTitle"><section class="reader"><header class="reader-head"><div class="reader-title" id="readerTitle">文章阅读</div><div class="reader-tools"><button class="tool-btn" id="saveWordBtn" onclick="saveSelectedWord()">加入生词本</button><button class="tool-btn" onclick="changeFont(-1)">A−</button><button class="tool-btn" onclick="changeFont(1)">A＋</button><select class="tool-select" id="fontSize" aria-label="阅读字号" onchange="setFont(this.value)"><option value="14">14 px</option><option value="16" selected>16 px</option><option value="18">18 px</option><option value="20">20 px</option><option value="22">22 px</option><option value="24">24 px</option></select><label class="reader-leading">行距 <select id="readerLeading" class="tool-select" aria-label="阅读行距"><option value="1.5">紧凑</option><option value="1.9">标准</option><option value="2.3">宽松</option></select></label><div class="swatches" title="文字颜色"><button class="swatch selected" style="background:#334454" data-color="#334454" onclick="setColor(this)"></button><button class="swatch" style="background:#315d45" data-color="#315d45" onclick="setColor(this)"></button><button class="swatch" style="background:#315b91" data-color="#315b91" onclick="setColor(this)"></button><button class="swatch" style="background:#765044" data-color="#765044" onclick="setColor(this)"></button><button class="swatch" style="background:#20252b" data-color="#20252b" onclick="setColor(this)"></button></div><button class="close" onclick="closeReader()" aria-label="关闭阅读器">×</button></div></header><nav id="chapterBar" class="chapter-bar" aria-label="章节和页码" hidden>
+  <div class="inline-reader" id="readerModal" role="region" aria-labelledby="readerTitle"><section class="reader"><header class="reader-head">
+  <div class="reader-heading">
+    <div class="reader-title" id="readerTitle">文章阅读</div>
+    <div class="reading-mode-actions">
+      <button type="button" class="tool-btn" id="focusTools" aria-expanded="false" aria-controls="readingTools readerFooter">阅读工具</button>
+      <button type="button" class="tool-btn" id="focusAsk" aria-controls="assistantPane">问助手</button>
+      <button type="button" class="tool-btn" id="focusReading" aria-pressed="false" hidden>沉浸阅读</button>
+      <button type="button" class="close" id="closeMaterial" onclick="closeReader()" aria-label="关闭阅读器">×</button>
+    </div>
+  </div>
+  <div class="reader-tools" id="readingTools"><button class="tool-btn" id="saveWordBtn" onclick="saveSelectedWord()">加入生词本</button><button class="tool-btn" onclick="changeFont(-1)">A−</button><button class="tool-btn" onclick="changeFont(1)">A＋</button><select class="tool-select" id="fontSize" aria-label="阅读字号" onchange="setFont(this.value)"><option value="14">14 px</option><option value="16" selected>16 px</option><option value="18">18 px</option><option value="20">20 px</option><option value="22">22 px</option><option value="24">24 px</option></select><label class="reader-leading">行距 <select id="readerLeading" class="tool-select" aria-label="阅读行距"><option value="1.5">紧凑</option><option value="1.9">标准</option><option value="2.3">宽松</option></select></label><div class="swatches" title="文字颜色"><button class="swatch selected" style="background:#334454" data-color="#334454" onclick="setColor(this)"></button><button class="swatch" style="background:#315d45" data-color="#315d45" onclick="setColor(this)"></button><button class="swatch" style="background:#315b91" data-color="#315b91" onclick="setColor(this)"></button><button class="swatch" style="background:#765044" data-color="#765044" onclick="setColor(this)"></button><button class="swatch" style="background:#20252b" data-color="#20252b" onclick="setColor(this)"></button></div></div></header><nav id="chapterBar" class="chapter-bar" aria-label="章节和页码" hidden>
   <label for="bookChapters">章节</label><select id="bookChapters" class="tool-select"></select>
   <button type="button" id="previousPage" class="tool-btn">上一页</button>
   <button type="button" id="nextPage" class="tool-btn">下一页</button>
 </nav><div id="readerSource" class="reader-source" hidden></div><label id="readerTranslations" class="reader-translations" hidden>同篇译本 <select class="tool-select" aria-label="切换同篇译本"></select></label><div id="syncConflict" class="reader-feedback" hidden>另一台设备也保存了阅读位置。
 <button id="useRemoteMark" type="button" class="soft">读云端位置</button> <button id="keepLocalMark" type="button" class="soft">保留此位置</button></div>
-<article class="reader-content" id="readerContent"></article><div class="reader-feedback" id="readerStatus" role="status"></div><footer class="reader-foot"><button type="button" class="tool-btn" id="openInsights">精读分析</button><button class="tool-btn" id="saveMaterial">稍后读</button><button class="tool-btn" id="downloadChapter" type="button">保存离线</button><button class="tool-btn" id="nightReader" aria-pressed="false" type="button">夜间</button><button class="tool-btn" id="shareReading" type="button">分享续读位置</button><span id="progressLabel">阅读位置将自动保存</span></footer></section></div>
+<article class="reader-content" id="readerContent"></article><div class="reader-feedback" id="readerStatus" role="status"></div><footer class="reader-foot" id="readerFooter"><button type="button" class="tool-btn" id="openInsights">精读分析</button><button class="tool-btn" id="saveMaterial">稍后读</button><button class="tool-btn" id="downloadChapter" type="button">保存离线</button><button class="tool-btn" id="nightReader" aria-pressed="false" type="button">夜间</button><button class="tool-btn" id="shareReading" type="button">分享续读位置</button><span id="progressLabel">阅读位置将自动保存</span></footer></section></div>
 
 </section>
 <aside class="desk-assistant" id="assistantPane" aria-label="知阅助手">
   <div class="rail-title"><h2>知阅助手</h2><span class="model-state" id="aiState" role="status">正在连接</span></div>
+  <div class="focus-chat-nav">
+    <button type="button" class="tool-btn" id="focusReturn" aria-controls="readPane">返回正文</button>
+    <button type="button" class="text-action" id="exitFocusChat">退出沉浸</button>
+  </div>
   <p class="chat-hint" id="selected">选一篇材料，可结合原文提问。</p>
   <div id="chatlog" class="chatlog" role="log" aria-label="问答记录" aria-live="polite"></div>
   <div class="composer">
@@ -98,6 +112,14 @@
   <button class="primary full" id="importBtn" onclick="importArticle()">保存并阅读</button>
   <div class="upload-card"><label class="field-label" for="articleFile">或选择 Word、PDF、TXT 文档（最大 20 MB）</label><input class="field" id="articleFile" type="file" accept=".docx,.pdf,.txt,.text"><button class="soft full" id="uploadBtn" onclick="uploadArticleFile()">上传并阅读</button></div>
   <p id="importStatus" role="status"></p>
+</dialog>
+<dialog class="study-dialog answer-dialog" id="answerDialog" aria-labelledby="answerTitle">
+  <header class="study-row"><h2 id="answerTitle">助手回答</h2>
+    <div class="study-actions"><button type="button" class="tool-btn" id="answerSmaller" aria-label="减小回答字号">A−</button>
+    <button type="button" class="tool-btn" id="answerLarger" aria-label="增大回答字号">A＋</button>
+    <button type="button" class="soft" onclick="this.closest('dialog').close()">关闭</button></div>
+  </header>
+  <div id="answerText" class="markdown-body"></div>
 </dialog>
 <dialog class="study-dialog" id="recommendDialog" aria-labelledby="recommendTitle"><header class="study-row"><h2 id="recommendTitle">适合我的文章</h2><button type="button" class="soft" onclick="this.closest('dialog').close()">关闭</button></header><div class="study-actions"><label class="difficulty-filter">目标难度 <select id="recommendTarget"><option value="3">进阶</option></select></label><label class="difficulty-filter">语种 <select id="recommendLanguage"><option value="">全部</option></select></label></div><p id="recommendStatus" role="status"></p><div id="recommendedArticles"></div></dialog>
 <dialog class="study-dialog" id="insightsDialog" aria-labelledby="insightsTitle"><header class="study-row"><h2 id="insightsTitle">精读分析</h2><button id="closeInsights" class="soft">关闭</button></header>
@@ -180,7 +202,6 @@ function closeReader(){LinguaReader.close()}
 function changeFont(n){LinguaReader.setStyle({font:readerFont+n})}
 function setFont(v){LinguaReader.setStyle({font:Number(v)})}
 function setColor(el){LinguaReader.setStyle({color:el.dataset.color})}
-document.addEventListener('keydown', e => { if (e.key==='Escape' && !document.querySelector('dialog[open]') && document.getElementById('readerModal').contains(document.activeElement)) closeReader(); });
 </script>
 <script src="/assets/workspace.js"></script>
 <script defer src="/assets/presence.js"></script>

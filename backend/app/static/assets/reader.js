@@ -5,6 +5,9 @@
   const modal = byId('readerModal');
   const chapterBar = byId('chapterBar');
   const chapters = byId('bookChapters');
+  const app = document.querySelector('.reading-app');
+  const focusButton = byId('focusReading');
+  const focusTools = byId('focusTools');
   const PAGE = 30;
   let reading = null;
   let requestId = 0;
@@ -82,6 +85,34 @@
     return Array.from(area.querySelectorAll('p[data-block-no]')).find(p => p.getBoundingClientRect().bottom > top);
   }
 
+  function changeLayout(update) {
+    const paragraph = visibleParagraph();
+    const bounds = paragraph?.getBoundingClientRect();
+    const clipped = bounds && area.getBoundingClientRect().top - bounds.top;
+    update();
+    if (!bounds || !bounds.height) return;
+    // Rewrapping can shorten the paragraph significantly on a wider page.
+    const next = paragraph.getBoundingClientRect();
+    const offset = clipped <= 0 ? clipped : Math.min(clipped / bounds.height, 1) * next.height;
+    area.scrollTop += next.top - area.getBoundingClientRect().top + offset;
+  }
+
+  function showTools(show) {
+    app.classList.toggle('focus-tools-open', show);
+    focusTools.setAttribute('aria-expanded', String(show));
+  }
+
+  function setImmersive(enabled) {
+    changeLayout(() => {
+      app.classList.toggle('immersive', enabled);
+      showTools(false);
+      focusButton.setAttribute('aria-pressed', String(enabled));
+      focusButton.textContent = enabled ? '退出沉浸' : '沉浸阅读';
+      window.LinguaDesk.switchPane('read');
+    });
+    focusButton.focus({preventScroll:true});
+  }
+
   function location() {
     if (!reading) return null;
     const p = visibleParagraph();
@@ -117,6 +148,7 @@
 
   function display(state, rows, target) {
     reading = state;
+    focusButton.hidden = false;
     const language=state.language || 'en';
     area.lang=language;
     area.dir=/^(ar|fa|he|ur)(-|$)/i.test(language)?'rtl':'auto';
@@ -274,21 +306,21 @@
   }
 
   function answer(el) {
-    ++requestId;
-    leave();
-    show('回答 · 放大阅读');
-    chapterBar.hidden = true;
-    byId('saveWordBtn').style.display = 'none';
-    byId('openInsights').hidden=true;byId('saveMaterial').hidden=true;area.lang='zh-CN';area.dir='auto';
-    byId('shareReading').hidden = true;byId('downloadChapter').hidden=true;
-    area.replaceChildren(el.querySelector('.markdown-body').cloneNode(true));
-    area.scrollTop = 0;
+    const dialog = byId('answerDialog');
+    const text = byId('answerText');
+    text.replaceChildren(...Array.from(el.querySelector('.markdown-body').childNodes, node => node.cloneNode(true)));
+    text.style.fontSize = readerFont + 'px';
+    text.style.lineHeight = area.style.lineHeight;
+    if (!dialog.open) dialog.showModal();
+    dialog.scrollTop = 0;
   }
 
   function close() {
     if (!modal.classList.contains('open')) return;
     ++requestId;
     leave();
+    if (app.classList.contains('immersive')) setImmersive(false);
+    focusButton.hidden = true;
     modal.classList.remove('open');
     document.body.classList.remove('reader-visible');
     byId('readerHome').hidden = false;
@@ -296,6 +328,36 @@
   }
 
   byId('previousPage').onclick = () => turn(-1);
+  focusButton.onclick = () => setImmersive(!app.classList.contains('immersive'));
+  focusTools.onclick = () => changeLayout(() => showTools(!app.classList.contains('focus-tools-open')));
+  byId('focusAsk').onclick = () => {
+    window.LinguaDesk.switchPane('assistant');
+    byId('message').focus({preventScroll:true});
+  };
+  byId('focusReturn').onclick = () => {
+    window.LinguaDesk.switchPane('read');
+    byId('focusAsk').focus({preventScroll:true});
+  };
+  byId('exitFocusChat').onclick = () => setImmersive(false);
+  for (const [id, step] of [['answerSmaller',-1],['answerLarger',1]]) {
+    byId(id).onclick = () => {
+      const text = byId('answerText');
+      text.style.fontSize = Math.max(12, Math.min(30, parseFloat(text.style.fontSize) + step)) + 'px';
+    };
+  }
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('dialog[open]')) return;
+    if (window.LinguaWordbook?.dismiss?.()) { event.preventDefault(); return; }
+    if (app.classList.contains('focus-tools-open')) {
+      changeLayout(() => showTools(false));
+      focusTools.focus({preventScroll:true});
+    } else if (app.classList.contains('immersive')) {
+      setImmersive(false);
+    } else if (modal.contains(document.activeElement)) {
+      close();
+    } else return;
+    event.preventDefault();
+  });
   byId('nextPage').onclick = () => turn(1);
   chapters.onchange = () => navigate(Number(chapters.value), 0);
   byId('readerLeading').onchange = event => setStyle({leading:Number(event.target.value)});

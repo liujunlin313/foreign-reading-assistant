@@ -71,8 +71,9 @@ button:disabled {opacity:.55;cursor:default}
 .reader-content [data-block-no] {max-width:72ch;margin-inline:auto}
 .reader-feedback:empty {display:none}
 .shelf-controls {display:grid;gap:7px;margin-top:14px}
-.query-line {display:flex;align-items:center;gap:6px}
+.query-line {display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:6px}
 .query-line input {min-width:0}
+.query-line button {white-space:nowrap}
 .filters-line {display:flex;gap:5px;flex-wrap:wrap}
 .filters-line select {min-width:0;max-width:100%;background:#e4ebe0;padding:7px 5px}
 .search-group {margin-top:14px}
@@ -112,4 +113,36 @@ button:disabled {opacity:.55;cursor:default}
   .masthead,.pane-switch button {min-height:0;padding-block:3px}
   .inline-reader .reader-title {max-height:1.5em}
   .inline-reader .reader-head {padding-block:3px}
+}
+
+.reader-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.reader-heading .reader-title {min-width:0;padding-inline-end:0}
+.reading-mode-actions {display:flex;align-items:center;gap:6px;flex:none}
+.reading-mode-actions button,.focus-chat-nav button {white-space:nowrap}
+#closeMaterial {position:static;line-height:1}
+#focusTools,#focusAsk,.focus-chat-nav {display:none}
+.answer-dialog {width:min(68ch,94vw);line-height:1.75}
+#answerText {overflow-wrap:anywhere;margin-top:1rem}
+.immersive .masthead,.immersive .pane-switch,.immersive #shelfPane,
+.immersive #closeMaterial {display:none}
+.immersive #focusTools {display:inline-block}
+.immersive .reading-desk {grid-template-columns:minmax(0,1fr) clamp(270px,28vw,470px)}
+.immersive .desk-reading {border-inline-start:0}
+.immersive .reader-content {padding-block-start:clamp(20px,4vh,48px)}
+.immersive #focusReading {background:var(--desk-green);color:white}
+.immersive:not(.focus-tools-open) :is(#readingTools,#readerFooter,#readerSource,#readerTranslations) {display:none}
+.immersive .reader-heading {align-items:center}
+.night-reading .reader-title {color:#dae9de}
+@media(max-width:940px) {
+  .immersive .reading-desk {grid-template-columns:minmax(0,1fr)}
+  .immersive #focusAsk {display:inline-block}
+  .immersive .focus-chat-nav {display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px}
+  .immersive .desk-assistant {padding-top:max(12px,env(safe-area-inset-top))}
+  .immersive .inline-reader .reader-head {padding-top:max(8px,env(safe-area-inset-top))}
+  .reading-mode-actions button {min-height:38px}
+}
+@media(max-width:560px) {
+  .immersive .reader-heading {flex-wrap:wrap;align-items:flex-start}
+  .immersive .reader-heading .reader-title {flex-basis:100%;max-height:2.7em}
+  .immersive .reading-mode-actions {margin-inline-start:auto}
 }

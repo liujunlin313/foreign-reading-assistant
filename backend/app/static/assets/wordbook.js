@@ -185,7 +185,11 @@
   wordButton.textContent = "划词查义";
   wordButton.onclick = () => showLookup(true);
   wordButton.onpointerdown = event => event.preventDefault();
-  window.LinguaWordbook={selection:()=>active,jump};
+  window.LinguaWordbook={selection:()=>active,jump,dismiss:()=>{
+    if (card.hidden) return false;
+    dismiss.click();
+    return true;
+  }};
   document.addEventListener("reader:opened", closeCard);
   document.addEventListener("reader:closed", closeCard);
 
