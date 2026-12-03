@@ -98,7 +98,7 @@ function modelState(text, state, detail) {
   element('aiState').textContent = text;
   element('aiState').dataset.state = state;
   element('status').textContent = detail || '';
-  element('sendBtn').disabled = busy || !configured;
+  element('sendBtn').disabled = busy;
   for (const b of document.querySelectorAll('[data-prompt]')) b.disabled = busy || !configured;
 }
 async function health() {
@@ -106,7 +106,7 @@ async function health() {
     const check = await request(API+'/system/ai-health');
     configured = Boolean(check.data.configured);
     modelState(configured ? '可提问' : '未配置', configured ? 'ready' : 'error',
-      configured ? '' : '主机尚未配置 DeepSeek 密钥。');
+      configured ? '' : '主机尚未配置 DeepSeek 密钥。仍可按英语等级查找文章。');
   } catch (error) {
     configured = false;
     modelState('服务未连接','error',error.message);
@@ -123,9 +123,21 @@ function answerWithCitations(result) {
   const body = document.createElement('div'); body.className = 'markdown-body';
   body.innerHTML = renderMarkdown(result.answer || '没有收到回答。');
   answer.append(body);
-  const enlarge = document.createElement('button');
-  enlarge.type = 'button'; enlarge.className = 'soft'; enlarge.textContent = '放大阅读';
-  enlarge.onclick = () => openReader(answer); answer.append(enlarge);
+  if (result.mode !== 'recommendation') {
+    const enlarge = document.createElement('button');
+    enlarge.type = 'button'; enlarge.className = 'soft'; enlarge.textContent = '放大阅读';
+    enlarge.onclick = () => openReader(answer); answer.append(enlarge);
+  }
+  for (const item of result.materials || []) {
+    const details = document.createElement('p');
+    details.className = 'muted';
+    details.textContent = [item.source_name, item.word_count ? item.word_count+' 词' : ''].filter(Boolean).join(' · ');
+    const read = document.createElement('button');
+    read.type = 'button'; read.className = 'soft'; read.textContent = '阅读《'+item.title+'》';
+    read.onclick = () => LinguaReader.open(item);
+    if (details.textContent) answer.append(details);
+    answer.append(read);
+  }
   for (const [index, ref] of (result.citations || []).entries()) {
     const jump = document.createElement('button');
     jump.type = 'button'; jump.className = 'soft'; jump.textContent = '原文依据 ' + (index+1);
@@ -137,38 +149,37 @@ function answerWithCitations(result) {
 }
 async function sendMessage() {
   const input = element('message'), question = input.value.trim();
-  if (!question || busy || !configured) return;
+  if (!question || busy) return;
   if (!LinguaAccount.user) { LinguaAccount.show(); return; }
   busy = true;
-  modelState('回答中','ready','正在结合问题整理回答…');
-  const loc = LinguaReader.location();
-  const picked = window.LinguaWordbook?.selection();
-  const point = picked && loc && picked.kind === loc.kind && String(picked.id) === String(loc.id)
-    && picked.version_id === loc.version_id ? picked : loc;
-  addUser(question); input.value = '';
+  modelState('回答中','ready','正在处理你的问题…');
+  const controller = new AbortController();
+  const deadline = setTimeout(() => controller.abort(), 50000);
   try {
-    const post = payload => ({method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const loc = window.LinguaReader?.location();
+    const picked = window.LinguaWordbook?.selection?.();
+    const point = picked && loc && picked.kind === loc.kind && String(picked.id) === String(loc.id)
+      && picked.version_id === loc.version_id ? picked : loc;
+    addUser(question); input.value = '';
+    const passage = point && {kind:point.kind,id:String(point.id),version:point.version_id,section:point.section,
+      block_no:point.block_no,paragraph_id:point.paragraph_id,start:point.start,end:point.end};
+    const result = await request(API+'/assistant/ask', {
+      method:'POST', headers:{'Content-Type':'application/json'}, signal:controller.signal,
+      body:JSON.stringify({message:question,passage})
+    });
     let status = '';
-    if (point) {
-      const result = await request(API+'/insights/explain', post({
-        kind:point.kind,id:String(point.id),version:point.version_id,section:point.section,
-        block_no:point.block_no,paragraph_id:point.paragraph_id,start:point.start,end:point.end,question
-      }));
-      answerWithCitations(result);
-      if (result.mode === 'source_only') { configured = false; status = '模型未配置，已列出原文。'; }
-    } else {
-      const result = await request(API+'/agent/tasks', post({message:question,context:{}}));
-      if (result.status === 'failed') throw Error(result.message || '模型调用失败');
-      answerWithCitations({answer:result.message});
-      if (result.status === 'needs_input') status = '这项操作需要你确认。';
-    }
+    if (result.status === 'failed') throw Error(result.answer || '模型调用失败');
+    answerWithCitations(result);
+    if (result.mode === 'source_only') { configured = false; status = '模型未配置，已列出原文。'; }
+    if (result.status === 'needs_input') status = '这项操作需要你确认。';
     modelState(configured ? '可提问' : '未配置', configured ? 'ready' : 'error', status);
   } catch (error) {
     if (!input.value) input.value = question;
-    modelState('调用失败','error',error.message);
+    modelState('调用失败','error',controller.signal.aborted ? '等待回答超时，可以重新发送。' : error.message);
   } finally {
     busy = false;
-    element('sendBtn').disabled = !configured;
+    clearTimeout(deadline);
+    element('sendBtn').disabled = false;
     for (const b of document.querySelectorAll('[data-prompt]')) b.disabled = !configured;
   }
 }

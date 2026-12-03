@@ -25,6 +25,7 @@
 | POST | `/ai/sentence-analyze` | 长难句分析（适配器接入前返回 503） |
 | POST | `/ai/paragraph-analyze` | 段落分析（适配器接入前返回 503） |
 | POST | `/agent/tasks` | 自然语言 Agent 任务 |
+| POST | `/assistant/ask` | 阅读工作台提问，包含 `message` 和可选的 `passage`。指定英语考试等级找文章会返回可打开的 `materials`，原文讲解会返回 `citations`。 |
 | GET | `/agent/tasks/{id}` | 查询任务状态 |
 
 ## 请求示例：导入文章

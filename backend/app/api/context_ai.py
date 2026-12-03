@@ -16,7 +16,7 @@ from app.models.entities import Paragraph
 router = APIRouter(tags=["learning"])
 
 
-class Question(BaseModel):
+class Passage(BaseModel):
     kind: Literal["book", "article"]
     id: str = Field(min_length=1,max_length=128)
     version: str | None = Field(default=None, max_length=128)
@@ -25,6 +25,9 @@ class Question(BaseModel):
     paragraph_id: str | None = None
     start: int | None = Field(default=None,ge=0)
     end: int | None = Field(default=None,ge=0)
+
+
+class Question(Passage):
     question: str = Field(min_length=1, max_length=800)
 
 
