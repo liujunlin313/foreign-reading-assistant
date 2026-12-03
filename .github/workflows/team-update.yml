@@ -2,10 +2,21 @@ name: Reader update
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      subject:
+        description: Team email subject
+        required: true
+        type: string
+      body:
+        description: Approved team email body
+        required: true
+        type: string
 permissions:
   contents: read
 jobs:
   backend:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -28,7 +39,10 @@ jobs:
       - name: Test local-first shelf interactions
         run: node --test backend/tests-js/discovery.test.cjs
   notify:
-    if: ${{ always() && !cancelled() && contains(github.event.head_commit.message, '[major-release]') }}
+    if: >-
+      ${{ always() && !cancelled() && github.ref == 'refs/heads/main' &&
+          ((github.event_name == 'push' && contains(github.event.head_commit.message, '[major-release]')) ||
+           (github.event_name == 'workflow_dispatch' && github.run_attempt == '1')) }}
     needs: backend
     runs-on: ubuntu-latest
     steps:
@@ -36,7 +50,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - name: Send one summary of this push
+      - name: Send one team email
         env:
           WHALE_MAIL_TO: ${{ vars.WHALE_MAIL_TO }}
           WHALE_SMTP_HOST: ${{ vars.WHALE_SMTP_HOST }}

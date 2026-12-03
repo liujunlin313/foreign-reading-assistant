@@ -8,6 +8,17 @@ import push_email
 
 
 class DigestTest(TestCase):
+    def test_manual_note_keeps_the_approved_text_and_only_the_team_recipient(self):
+        draft = {"subject": "哦鲸鲸今天也在很用力的写代码呢！🐳",
+                 "body": "嗨，队友：\n\n书架上已经有**五百多本书**。\n今天更新了 `main`。 <reader>"}
+        message = push_email.team_note(draft, "123", "sender@example.org", "team@example.org")
+        parsed = BytesParser(policy=policy.default).parsebytes(message.as_bytes())
+        self.assertEqual(str(parsed["Subject"]), draft["subject"])
+        self.assertEqual([a.addr_spec for a in parsed["To"].addresses], ["team@example.org"])
+        self.assertIn("五百多本书", parsed.get_body(preferencelist=("plain",)).get_content())
+        self.assertIn("<strong>五百多本书</strong>", parsed.get_body(preferencelist=("html",)).get_content())
+        self.assertIn("&lt;reader&gt;", parsed.get_body(preferencelist=("html",)).get_content())
+
     def test_one_envelope_for_multiple_authors_and_safe_html(self):
         event = {"repository":{"full_name":"example/reader"}, "before":"0"*40,"after":"a"*40,
                  "commits":[{"id":"b"*40,"author":{"name":"TeamE"},"message":"First fix\ndetails"},

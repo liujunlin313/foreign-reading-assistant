@@ -70,19 +70,42 @@ def main():
     env = os.environ
     sender, password = env.get("WHALE_SMTP_USER"), env.get("WHALE_SMTP_PASSWORD")
     target = env.get("WHALE_MAIL_TO")
+    manual = env.get("GITHUB_EVENT_NAME") == "workflow_dispatch"
     if not (sender and password and target):
+        if manual:
+            raise RuntimeError("Team mail delivery is not configured.")
         print("::notice::Team email was not sent. Configure WHALE_MAIL_TO and both SMTP secrets.")
         return
     if not all(MAIL.fullmatch(value) for value in (sender, target)):
         raise ValueError("Configure one sender and one recipient address.")
-    message = render(json.loads(Path(env["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8")),
-                     env["TEST_RESULT"], env["GITHUB_RUN_ID"], sender, target)
+    event = json.loads(Path(env["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+    if manual:
+        message = team_note(event["inputs"], env["GITHUB_RUN_ID"], sender, target)
+    else:
+        message = render(event, env["TEST_RESULT"], env["GITHUB_RUN_ID"], sender, target)
     host = env.get("WHALE_SMTP_HOST") or "smtp.qq.com"
     port = int(env.get("WHALE_SMTP_PORT") or "465")
     with smtplib.SMTP_SSL(host,port,context=ssl.create_default_context(),timeout=25) as smtp:
         smtp.login(sender,password)
-        smtp.send_message(message)
-    print("Delivered the push digest to the configured team mailbox.")
+        smtp.send_message(message, from_addr=sender, to_addrs=[target])
+    print("SMTP accepted one message for the configured team mailbox.")
+
+
+def team_note(inputs, run_id, sender, recipient):
+    subject, body = inputs["subject"].strip(), inputs["body"].strip()
+    if not subject or "\r" in subject or "\n" in subject or not body:
+        raise ValueError("Provide a single-line subject and a nonempty body.")
+    message = EmailMessage()
+    message["Subject"], message["From"], message["To"] = subject, formataddr(("阅读小鲸", sender)), recipient
+    message["Date"] = formatdate(localtime=False)
+    message["Message-ID"] = f"<reader-note-{run_id}@{sender.rsplit('@', 1)[-1]}>"
+    # Only the two inline styles used in team drafts are supported.
+    tokens = re.compile(r"\*\*([^*\n]+)\*\*|`([^`\n]+)`")
+    message.set_content(tokens.sub(lambda m: m[1] or m[2], body))
+    markup = tokens.sub(lambda m: f"<strong>{m[1]}</strong>" if m[1] else f"<code>{m[2]}</code>", escape(body))
+    paragraphs = "".join("<p>" + p.replace("\n", "<br>") + "</p>" for p in markup.split("\n\n"))
+    message.add_alternative('<html lang="zh"><body>' + paragraphs + "</body></html>", subtype="html")
+    return message
 
 
 if __name__ == "__main__":
