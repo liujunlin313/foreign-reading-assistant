@@ -115,14 +115,22 @@ async function health() {
 window.addEventListener('online', health);
 void health();
 
-document.addEventListener('reader:opened', e => { element('selected').textContent = '正在读 · ' + e.detail.title; });
-document.addEventListener('reader:closed', () => { element('selected').textContent = '选一篇材料，可结合原文提问。'; });
-function answerWithCitations(result) {
+document.addEventListener('reader:opened', e => {
+  element('selected').textContent = '正在读 · ' + e.detail.title;
+  element('passagePrompts').hidden = false;
+});
+document.addEventListener('reader:closed', () => {
+  element('selected').textContent = '选一篇材料，可结合原文提问。';
+  element('passagePrompts').hidden = true;
+});
+async function answerWithCitations(result, position) {
   const answer = document.createElement('article');
   answer.className = 'msg bot';
   const body = document.createElement('div'); body.className = 'markdown-body';
-  body.innerHTML = renderMarkdown(result.answer || '没有收到回答。');
+  answer.setAttribute('aria-busy','true');
   answer.append(body);
+  element('chatlog').append(answer);
+  await LinguaChat.reveal(body,result.answer || '没有收到回答。', () => position.align(answer));
   if (result.mode !== 'recommendation') {
     const enlarge = document.createElement('button');
     enlarge.type = 'button'; enlarge.className = 'soft'; enlarge.textContent = '放大阅读';
@@ -144,10 +152,10 @@ function answerWithCitations(result) {
     jump.onclick = () => LinguaReader.open(ref);
     answer.append(jump);
   }
-  element('chatlog').append(answer);
-  scrollChat();
+  answer.setAttribute('aria-busy','false');
+  position.align(answer);
 }
-async function sendMessage() {
+async function sendMessage(selection) {
   const input = element('message'), question = input.value.trim();
   if (!question || busy) return;
   if (!LinguaAccount.user) { LinguaAccount.show(); return; }
@@ -155,12 +163,14 @@ async function sendMessage() {
   modelState('回答中','ready','正在处理你的问题…');
   const controller = new AbortController();
   const deadline = setTimeout(() => controller.abort(), 50000);
+  let position;
   try {
     const loc = window.LinguaReader?.location();
-    const picked = window.LinguaWordbook?.selection?.();
+    const picked = selection || window.LinguaWordbook?.selection?.();
     const point = picked && loc && picked.kind === loc.kind && String(picked.id) === String(loc.id)
       && picked.version_id === loc.version_id ? picked : loc;
     addUser(question); input.value = '';
+    position = LinguaChat.trackPosition(element('chatlog'));
     const passage = point && {kind:point.kind,id:String(point.id),version:point.version_id,section:point.section,
       block_no:point.block_no,paragraph_id:point.paragraph_id,start:point.start,end:point.end};
     const result = await request(API+'/assistant/ask', {
@@ -169,7 +179,7 @@ async function sendMessage() {
     });
     let status = '';
     if (result.status === 'failed') throw Error(result.answer || '模型调用失败');
-    answerWithCitations(result);
+    await answerWithCitations(result,position);
     if (result.mode === 'source_only') { configured = false; status = '模型未配置，已列出原文。'; }
     if (result.status === 'needs_input') status = '这项操作需要你确认。';
     modelState(configured ? '可提问' : '未配置', configured ? 'ready' : 'error', status);
@@ -178,6 +188,7 @@ async function sendMessage() {
     modelState('调用失败','error',controller.signal.aborted ? '等待回答超时，可以重新发送。' : error.message);
   } finally {
     busy = false;
+    position?.finish();
     clearTimeout(deadline);
     element('sendBtn').disabled = false;
     for (const b of document.querySelectorAll('[data-prompt]')) b.disabled = !configured;
@@ -187,7 +198,14 @@ element('chatForm').onsubmit = event => { event.preventDefault(); void sendMessa
 element('message').onkeydown = event => {
   if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) { event.preventDefault(); void sendMessage(); }
 };
-for (const b of document.querySelectorAll('[data-prompt]')) b.onclick = () => {
-  element('message').value = b.dataset.prompt;
-  void sendMessage();
-};
+for (const b of document.querySelectorAll('[data-prompt]')) {
+  // The click can collapse a text selection; capture it before the button gains focus.
+  let selectedOnPress = null;
+  b.onpointerdown = () => { selectedOnPress = window.LinguaWordbook?.selection?.(); };
+  b.onpointercancel = () => { selectedOnPress = null; };
+  b.onclick = () => {
+    element('message').value = b.dataset.prompt;
+    void sendMessage(selectedOnPress);
+    selectedOnPress = null;
+  };
+}

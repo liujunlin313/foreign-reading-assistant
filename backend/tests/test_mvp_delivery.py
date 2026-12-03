@@ -125,12 +125,14 @@ def test_homepage_contains_markdown_reader_and_single_message_flow(monkeypatch):
     with TestClient(main.app) as client:
         html = client.get("/").text
         workspace = client.get("/assets/workspace.js").text
+        display = client.get("/assets/assistant-display.js").text
     assert "function renderMarkdown" in html
     assert "function openReader" in html
     assert html.count('id="fontSize"') == 1 and "changeFont(" not in html
     assert "setFont" in html and "setColor" in html
-    assert workspace.count("answerWithCitations(result);") == 1
+    assert workspace.count("await answerWithCitations(result,position);") == 1
     assert "result.citations" in workspace and "LinguaReader.open(ref)" in workspace
-    assert "body.innerHTML = renderMarkdown(result.answer" in workspace
+    assert "LinguaChat.reveal(body,result.answer" in workspace
+    assert "template.innerHTML = renderMarkdown(markdown)" in display
     assert "openReader(answer)" in workspace
     assert "get_steps" not in workspace

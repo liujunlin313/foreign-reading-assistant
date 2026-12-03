@@ -45,9 +45,9 @@ button:focus-visible,select:focus-visible,a:focus-visible,textarea:focus-visible
 .model-state[data-state="ready"] {color:#32613e}
 .model-state[data-state="error"] {color:#8a3e28}
 .desk-assistant .chat-hint {font-size:13px;color:#53685d;margin:12px 0}
-.chatlog {min-height:0;max-height:none;overflow:auto;padding:8px 0 12px;scrollbar-width:thin}
+.chatlog {overflow-anchor:none;min-height:0;max-height:none;overflow:auto;padding:8px 0 12px;scrollbar-width:thin}
 .chatlog:empty {border-top:1px solid var(--desk-line)}
-.chatlog .msg {max-width:100%;margin:0;font-size:14px}
+.chatlog .msg {flex:none;max-width:100%;margin:0;font-size:14px}
 .chatlog .msg.user {background:#dfebda;color:#284a35}
 .chatlog .msg.bot {background:var(--desk-paper);cursor:auto}
 .chatlog .msg.bot .markdown-body {pointer-events:auto}
@@ -56,6 +56,7 @@ button:focus-visible,select:focus-visible,a:focus-visible,textarea:focus-visible
 #chatForm {display:grid;gap:7px;justify-items:end;margin-top:8px}
 #message {resize:none;line-height:1.5}
 .quick {margin:0;gap:6px}
+.quick[hidden] {display:none}
 .status {font-size:12px;color:var(--desk-muted);min-height:1.4em}
 button:disabled {opacity:.55;cursor:default}
 .inline-reader {display:none;flex:1;min-height:0}

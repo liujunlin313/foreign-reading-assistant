@@ -93,9 +93,12 @@
     <button type="button" class="text-action" id="exitFocusChat">退出沉浸</button>
   </div>
   <p class="chat-hint" id="selected">选一篇材料，可结合原文提问。</p>
-  <div id="chatlog" class="chatlog" role="log" aria-label="问答记录" aria-live="polite"></div>
+  <div id="chatlog" tabindex="0" class="chatlog" role="log" aria-label="问答记录" aria-live="polite"></div>
   <div class="composer">
-    <div class="quick"><button class="soft" data-prompt="请解释这段的主要意思。">解释这段</button><button class="soft" data-prompt="请讲解这段中值得学习的词语。">学词语</button></div>
+    <div class="quick" id="passagePrompts" hidden>
+      <button type="button" class="soft" data-prompt="请结合原文解释选中的内容或当前段落。">解释这段</button>
+      <button type="button" class="soft" data-prompt="请从选中内容或当前段落中挑一句长难句，解释它的主干、从句和中文意思。">分析长难句</button>
+    </div>
     <form id="chatForm">
       <label class="sr-only" for="message">向知阅助手提问</label>
       <textarea class="field" id="message" rows="3" maxlength="800" placeholder="例如，这里的 it 指代什么？"></textarea>
@@ -143,8 +146,7 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':
 function inlineMd(s){let x=escapeHtml(s);x=x.replace(/`([^`]+)`/g,'<code>$1</code>');x=x.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>').replace(/__(.+?)__/g,'<strong>$1</strong>');x=x.replace(/\*(.+?)\*/g,'<em>$1</em>').replace(/_(.+?)_/g,'<em>$1</em>');x=x.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,'<a href="$2" target="_blank" rel="noopener">$1</a>');return x}
 function renderMarkdown(md){const lines=String(md||'').replace(/\r/g,'').split('\n');let out='',para=[],list='',code=false,codeLines=[],table=[];const flushPara=()=>{if(para.length){out+='<p>'+para.map(inlineMd).join('<br>')+'</p>';para=[]}};const flushList=()=>{if(list){out+=`</${list}>`;list=''}};const flushTable=()=>{if(table.length){let rows=table.filter(r=>!/^\s*\|?\s*:?-{3,}/.test(r));if(rows.length){out+='<table>';rows.forEach((r,i)=>{let cells=r.trim().replace(/^\|/,'').replace(/\|$/,'').split('|');out+='<tr>'+cells.map(c=>i===0?'<th>'+inlineMd(c.trim())+'</th>':'<td>'+inlineMd(c.trim())+'</td>').join('')+'</tr>'});out+='</table>'}table=[]}};
 for(let i=0;i<lines.length;i++){let l=lines[i];if(l.trim().startsWith('```')){flushPara();flushList();flushTable();if(code){out+='<pre><code>'+escapeHtml(codeLines.join('\n'))+'</code></pre>';codeLines=[];code=false}else code=true;continue}if(code){codeLines.push(l);continue}if(/^\s*\|.*\|\s*$/.test(l)){flushPara();flushList();table.push(l);continue}else flushTable();if(!l.trim()){flushPara();flushList();continue}let h=l.match(/^(#{1,3})\s+(.+)$/);if(h){flushPara();flushList();out+=`<h${h[1].length}>${inlineMd(h[2])}</h${h[1].length}>`;continue}if(/^\s*(---+|\*\*\*+)\s*$/.test(l)){flushPara();flushList();out+='<hr>';continue}if(/^\s*>/.test(l)){flushPara();flushList();out+='<blockquote>'+inlineMd(l.replace(/^\s*>\s?/,''))+'</blockquote>';continue}let ul=l.match(/^\s*[-*+]\s+(.+)$/),ol=l.match(/^\s*\d+[.)、]\s+(.+)$/);if(ul||ol){flushPara();let t=ul?'ul':'ol';if(list!==t){flushList();list=t;out+=`<${list}>`}out+='<li>'+inlineMd((ul||ol)[1])+'</li>';continue}flushList();para.push(l)}flushPara();flushList();flushTable();if(code)out+='<pre><code>'+escapeHtml(codeLines.join('\n'))+'</code></pre>';return out}
-function addUser(text){const d=document.createElement('div');d.className='msg user';d.textContent=text;document.querySelector('#chatlog').appendChild(d);scrollChat()}
-function scrollChat(){const c=document.querySelector('#chatlog');c.scrollTop=c.scrollHeight}
+function addUser(text){const d=document.createElement('div');d.className='msg user';d.textContent=text;const log=document.querySelector('#chatlog');log.appendChild(d);log.scrollTop=log.scrollHeight}
 async function request(url,opts={}){
   const headers=new Headers(opts.headers||{}),actor=window.LinguaAccount?.user;
   if(actor&&!headers.has('X-Lingua-User'))headers.set('X-Lingua-User',actor.id);
@@ -203,6 +205,7 @@ function closeReader(){LinguaReader.close()}
 function setFont(v){LinguaReader.setStyle({font:Number(v)})}
 function setColor(el){LinguaReader.setStyle({color:el.dataset.color})}
 </script>
+<script src="/assets/assistant-display.js"></script>
 <script src="/assets/workspace.js"></script>
 <script defer src="/assets/presence.js"></script>
 <script defer src="/assets/welcome.js"></script>

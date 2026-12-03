@@ -68,6 +68,18 @@
     LinguaReader.changeLayout(fit);
     save();
   }
+  function endDrag(event) {
+    if (!active || (event.pointerId !== undefined && event.pointerId !== active.id)) return;
+    active = null;
+    grid.classList.remove('resizing');
+    save();
+  }
+  window.addEventListener('pointermove', event => {
+    if (active?.id !== event.pointerId) return;
+    const distance = (event.clientX - active.x) * active.direction;
+    adjust(active.side, active.width + distance);
+  });
+  for (const event of ['pointerup','pointercancel','blur']) window.addEventListener(event,endDrag);
   for (const side of sides) {
     const handle = document.createElement('div');
     handle.className = 'pane-handle handle-'+side;
@@ -85,14 +97,11 @@
       if (event.button !== 0 || active || compact.matches) return;
       event.preventDefault();
       handle.focus({preventScroll:true});
-      handle.setPointerCapture(event.pointerId);
       grid.classList.add('resizing');
-      active = {id:event.pointerId,x:event.clientX,width:widths[side]};
+      active = {id:event.pointerId,x:event.clientX,width:widths[side],side,direction};
+      handle.setPointerCapture(event.pointerId);
     };
-    handle.onpointermove = event => {
-      if (active?.id === event.pointerId) adjust(side, active.width + direction * (event.clientX - active.x));
-    };
-    handle.onlostpointercapture = () => { active = null; grid.classList.remove('resizing'); save(); };
+    handle.onlostpointercapture = endDrag;
     handle.ondblclick = () => reset(side);
     handle.onkeydown = event => {
       const step = (event.shiftKey ? 48 : 12) * direction;
