@@ -6,7 +6,7 @@ from urllib.parse import quote
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
-from sqlalchemy import select, delete
+from sqlalchemy import select, delete, update
 from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.orm import Session
 from typing import Literal
@@ -18,6 +18,7 @@ from reading_terms import vocabulary_key
 from reader_lexicon.basic import LOCAL
 from app.services.lexical_entries import local_entry
 from reader_lexicon import base_language
+from reader_lexicon.acronyms import acronym_key
 from reader_lexicon.analysis import selection
 from app.core.database import get_db
 from app.services.catalog_access import can_read
@@ -76,7 +77,7 @@ def multilingual_entry(term, language):
 @router.get("/dictionary")
 def lookup(term: str = Query(min_length=1, max_length=100), language: str = "en"):
     normalized = " ".join(term.lower().split()).replace("’", "'")
-    found = local_entry(normalized,language)
+    found = local_entry(term.strip(),language)
     if found:
         return {**found,"term":term}
     if base_language(language) != "en":
@@ -137,6 +138,13 @@ def save_passage(payload: Passage, db: Session = Depends(get_db)):
             raise HTTPException(422, "词形与当前原文选区不匹配")
         term = payload.lemma
     normalized = vocabulary_key(term, language)
+    if acronym_key(term):
+        # Adopt an unambiguous legacy uppercase card without disturbing a
+        # lowercase homograph or splitting its existing review history.
+        previous = vocabulary_key(term.lower(), language)
+        db.execute(update(Vocabulary).prefix_with("OR IGNORE").where(
+            Vocabulary.user_id == current_user_id(), Vocabulary.normalized_term == previous,
+            Vocabulary.term == term).values(normalized_term=normalized))
     db.execute(insert(Vocabulary).values(
         id=uid(), user_id=current_user_id(), term=term, normalized_term=normalized,
         base_definition=payload.definition).on_conflict_do_nothing(index_elements=["user_id", "normalized_term"]))
@@ -148,7 +156,6 @@ def save_passage(payload: Passage, db: Session = Depends(get_db)):
                 term_language=language, definition_language=payload.definition_language if payload.definition else None)
     db.execute(lexical.on_conflict_do_nothing())
     if payload.definition_language and payload.definition and item.base_definition == payload.definition:
-        from sqlalchemy import update
         db.execute(update(VocabularyLexeme).where(VocabularyLexeme.vocabulary_id == item.id)
                    .values(definition_language=payload.definition_language))
     passage_id = uid()

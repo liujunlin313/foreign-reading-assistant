@@ -2,6 +2,7 @@
 from collections import Counter
 import re
 import unicodedata
+from reader_lexicon.acronyms import acronym_key
 
 # Stop words are excluded from suggestions, but remain searchable in concordance.
 STOP = set("""the and for that with from was were had his her she they this have not are you
@@ -39,6 +40,9 @@ def spans(text):
 
 
 def vocabulary_key(term, language="en"):
+    short = acronym_key(term.strip())
+    if short:
+        return f"{language}:abbr:{short}"
     normalized = " ".join(unicodedata.normalize("NFKC", term).casefold().split())
     return normalized if language == "en" else f"{language}:{normalized}"
 

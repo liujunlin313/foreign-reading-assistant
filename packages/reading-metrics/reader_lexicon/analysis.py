@@ -4,6 +4,7 @@ import re
 from threading import local
 
 from . import base_language, english_bases, normalize, table
+from .acronyms import INITIALS, acronym_key
 
 
 @dataclass(frozen=True)
@@ -14,7 +15,7 @@ class Anchor:
     kind: str
 
 
-EN_WORD = re.compile(r"[^\W\d_]+(?:['’\-][^\W\d_]+)*", re.UNICODE)
+EN_WORD = re.compile(r"(?:[A-Z]\.){2,8}|[^\W_]+(?:['’\-][^\W_]+)*", re.UNICODE)
 HAN = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\U00020000-\U0002fa1f]+")
 OBJECTS = {"it","us","them","him","her","me","you"}
 PHRASES = {"take into account","in turn","set out","artificial intelligence"}
@@ -56,6 +57,10 @@ def en_windows(text):
     tokens = list(EN_WORD.finditer(text))
     lexicon = table("en")
     for i, token in enumerate(tokens):
+        short = acronym_key(token.group())
+        if short:
+            yield Anchor(token.start(), token.end(), short, "acronym")
+            continue
         bases = english_bases(token.group())
         for lemma in bases:
             yield Anchor(token.start(),token.end(),lemma,"lemma" if lemma != normalize(token.group(),"en") else "word")
@@ -88,6 +93,9 @@ def chinese(text):
 
 def anchors(text, language):
     lang = base_language(language)
+    if lang != "en":
+        for match in re.finditer(r"(?<![A-Za-z0-9])(?:" + INITIALS.pattern + r")(?![A-Za-z0-9])", text):
+            yield Anchor(match.start(), match.end(), acronym_key(match[0]), "acronym")
     if lang == "ja":
         yield from japanese(text)
     elif lang == "zh":
@@ -101,7 +109,9 @@ def selection(text, start, end, language):
         raise ValueError("选区超出原文范围")
     lang = base_language(language)
     surface=text[start:end]
-    literal=Anchor(start,end,normalize(surface,lang),"selected")
+    short = acronym_key(surface)
+    literal = (Anchor(start, end, short, "acronym") if short else
+               Anchor(start, end, normalize(surface, lang), "selected"))
     candidates=[literal]
     # Limit contextual processing while keeping original paragraph coordinates.
     left=max(0,start-120)
@@ -114,6 +124,12 @@ def selection(text, start, end, language):
 
 def occurrences(text, term, language, mode):
     lang=base_language(language)
+    short = acronym_key(term)
+    if short and mode == "lemma":
+        for token in EN_WORD.finditer(text):
+            if acronym_key(token.group()) == short:
+                yield token.start(), token.end()
+        return
     key=normalize(term,lang)
     if mode=="literal" or lang not in {"en","ja","zh"}:
         pattern=re.escape(term)
