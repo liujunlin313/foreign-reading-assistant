@@ -97,6 +97,8 @@ class Gutenberg:
             try:
                 first = next(records, None)
             except SourceError:
+                if query is None and book_id is None:
+                    raise
                 first = None
             if first is not None:
                 yield first
@@ -145,17 +147,15 @@ class Gutenberg:
         if not self.snapshot.exists():
             self.fetch_snapshot()
         remaining = pages * 32
-        books = _snapshot_books(self.snapshot, self.snapshot.stat().st_mtime_ns)
+        mtime = self.snapshot.stat().st_mtime_ns
+        if query and book_id is None:
+            yield from _snapshot_matches(self.snapshot, mtime, query, language, remaining)
+            return
+        books = _snapshot_books(self.snapshot, mtime)
         candidates = (b for b in books if (not language or b.language == language)
                       and (book_id is None or b.id == book_id))
-        if query:
-            matcher = TitleQuery(query)
-            ranked = ((rank, book.id, book) for book in candidates
-                      if (rank := matcher.rank(book.title, " ".join(book.authors))) is not None)
-            yield from (b for _, _, b in nsmallest(remaining, ranked))
-        else:
-            from itertools import islice
-            yield from islice(candidates, remaining)
+        from itertools import islice
+        yield from islice(candidates, remaining)
 
     def fetch_snapshot(self):
         self.snapshot.parent.mkdir(parents=True, exist_ok=True)
@@ -269,3 +269,12 @@ def parse_book(row, language="en"):
         return None
     authors = tuple(author["name"] for author in row.get("authors", ()) if author.get("name"))
     return Book(book_id, title.strip(), authors, row.get("download_count", 0), row["languages"][0])
+
+
+@lru_cache(maxsize=128)
+def _snapshot_matches(path, mtime, query, language, limit):
+    matcher = TitleQuery(query)
+    ranked = ((rank, book.id, book) for book in _snapshot_books(path, mtime)
+              if (not language or language == book.language)
+              and (rank := matcher.rank(book.title, " ".join(book.authors))) is not None)
+    return tuple(b for _, _, b in nsmallest(limit, ranked))

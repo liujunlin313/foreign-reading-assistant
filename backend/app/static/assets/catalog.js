@@ -48,16 +48,18 @@
       if (!articlePage) LinguaDesk.featureArticle(data.items[0], names.get(data.items[0]?.language));
       status.textContent = data.items.length ? (articlePage+1)+'–'+(articlePage+data.items.length)+' / '+data.total : '没有匹配的外刊。';
       before.disabled = articlePage === 0; after.disabled = articlePage+data.items.length>=data.total;
+      return data.items;
     } catch (error) {
       if (serial !== articleJob) return;
       get('catalogRows').replaceChildren(); get('catalogTotal').textContent = '';
       status.textContent = '读取失败：'+error.message;
+      return null;
     }
   }
   async function books() {
     const serial = ++bookJob, f = filters();
     get('booksGroup').hidden = Boolean(f.topic);
-    if (f.topic) return;
+    if (f.topic) return [];
     const params = new URLSearchParams({q:f.q,offset:bookPage,limit:PAGE});
     if (f.language) params.set('language', f.language);
     if (f.difficulty) { params.set('difficulty_min',f.difficulty); params.set('difficulty_max',f.difficulty); }
@@ -69,14 +71,16 @@
       get('books').replaceChildren(...result.books.map(item=>render(item,'book')));
       status.textContent = result.books.length ? '第 '+(bookPage+1)+'–'+(bookPage+result.books.length)+' 本' : '没有匹配的图书。';
       before.disabled = bookPage===0; after.disabled = result.next_offset==null;
+      return result.books.map(item=>({...item,kind:'book'}));
     } catch (error) {
       if (serial === bookJob) { get('books').replaceChildren(); status.textContent='读取失败：'+error.message; }
+      return null;
     }
   }
   function search() {
     articlePage=0; bookPage=0;
-    void articles(); void books();
-    document.dispatchEvent(new CustomEvent('desk:search',{detail:filters()}));
+    const local = Promise.all([articles(), books()]);
+    document.dispatchEvent(new CustomEvent('desk:search',{detail:{filters:filters(),local}}));
   }
   async function init() {
     try {
@@ -97,6 +101,7 @@
     search();
   };
   topic.onchange=search;
+  document.addEventListener('desk:refresh-search',search);
   get('catalogPrev').onclick=()=>{ articlePage=Math.max(0,articlePage-PAGE); void articles(); };
   get('catalogNext').onclick=()=>{ articlePage+=PAGE; void articles(); };
   get('previousBooks').onclick=()=>{ bookPage=Math.max(0,bookPage-PAGE); void books(); };

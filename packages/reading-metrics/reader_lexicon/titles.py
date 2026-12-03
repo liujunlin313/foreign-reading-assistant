@@ -69,6 +69,12 @@ class TitleQuery:
                 score = 1
             elif query in heading or (len(joined) >= 4 and joined in compact):
                 score = 2
+            elif len(self.forms) > 1:
+                # For a known work, two scattered words can point to an unrelated local book
+                # and incorrectly suppress discovery of the requested translation.
+                if not parts or sorted(parts) != sorted(significant(name)):
+                    continue
+                score = 2
             elif parts and all(w in words for w in parts):
                 score = 3
             elif len(joined) >= 4 and joined in author.replace(" ", ""):

@@ -1,11 +1,26 @@
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
+from reader import service
 from reader.gutenberg import Gutenberg, parse_book
 
 
 class DiscoveryTest(unittest.TestCase):
+    def test_partial_local_match_stops_before_remote_lookup(self):
+        source = Mock()
+        with patch("reader.service.db.find_local", return_value=[{"id": 9, "title": "Red Moon", "rank": 3}]):
+            result = service.find_book(None, source, "moon")
+        self.assertEqual(result, {"status": "local_candidates", "candidates": [{"id": 9, "title": "Red Moon"}]})
+        source.catalog.assert_not_called()
+
+    def test_external_lookup_by_id_preserves_language_filter(self):
+        source = Mock()
+        source.catalog.return_value = iter([])
+        self.assertEqual(service.discover(source, "44747", "fr"), {"items": []})
+        source.catalog.assert_called_once_with(book_id=44747, language="fr")
+
     def test_edition_language_is_preserved(self):
         record = {"id": 798, "media_type": "Text", "copyright": False, "languages": ["fr"], "title": "Le rouge et le noir"}
         self.assertIsNone(parse_book(record))

@@ -43,6 +43,7 @@
 .find-feedback {grid-column: 1 / -1;}
 .find-feedback:empty {display: none;}
 #onlineSearch:not([hidden]) {margin-top: 8px;}
+#onlineSearch[data-action="more"]:not([hidden]) {width:44px;min-height:44px;padding:0;font-size:20px;line-height:1}
 .reader-source {padding: 4px 22px; font-size: 12px;}
 
 .difficulty-filter {display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: #53695c;}

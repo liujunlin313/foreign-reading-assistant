@@ -21,6 +21,9 @@ def main():
     seed.add_argument("--limit", type=int, default=500)
     commands.add_parser("find", help="lookup by title or ID and acquire a close match").add_argument("query")
     commands.add_parser("local", help="lookup in PostgreSQL").add_argument("query")
+    discovery = commands.add_parser("discover", help="find external editions without downloading")
+    discovery.add_argument("query")
+    discovery.add_argument("--language", default="")
     commands.add_parser("get", help="acquire a book by Gutenberg ID").add_argument("id", type=service.positive_id)
     for name in ("contents", "read"):
         entry = commands.add_parser(name)
@@ -36,10 +39,13 @@ def main():
     args = parser.parse_args()
 
     try:
+        source = Gutenberg(db.CATALOG)
+        if args.command == "discover":
+            show(service.discover(source, args.query, args.language))
+            return 0
         with closing(db.connect()) as conn:
             if args.command in {"init", "seed", "serve"}:
                 db.initialize(conn)
-            source = Gutenberg(db.CATALOG)
             match args.command:
                 case "init":
                     show({"status": "ready"})
@@ -103,7 +109,7 @@ def seed_books(conn, source, limit):
 
 
 def interactive(conn, source):
-    print("Enter an English title or Gutenberg ID. Type :quit to exit.")
+    print("Enter a title, author or Gutenberg ID. Type :quit to exit.")
     while True:
         try:
             query = input("book> ").strip()

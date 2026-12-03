@@ -1,6 +1,8 @@
 
 """Book lookup and on-demand acquisition shared by CLI and HTTP."""
 from dataclasses import asdict
+from itertools import islice
+import re
 
 from . import db
 from .matching import normalize
@@ -35,6 +37,17 @@ def match_rank(book, query):
     return TitleQuery(query).rank(book.title, " ".join(book.authors))
 
 
+def discover(source, query, language="", limit=6):
+    term = query.strip()
+    if not 1 <= len(term) <= 200 or not 1 <= limit <= 20 or not re.fullmatch(r"(?:[a-z]{2,3})?", language):
+        raise ValueError("Invalid discovery query")
+    lookup = {"book_id": positive_id(term)} if term.isascii() and term.isdecimal() else {"query": term}
+    records = source.catalog(**lookup, language=language)
+    return {"items": [{"id": book.id, "kind": "book", "title": book.title, "authors": book.authors,
+                       "language": book.language, "url": book.source_url, "source_name": "Project Gutenberg"}
+                      for book in islice(records, limit)]}
+
+
 def find_book(conn, source, query):
     query = query.strip()
     if not query or len(query) > 200:
@@ -45,15 +58,14 @@ def find_book(conn, source, query):
     if not key:
         raise ValueError("Enter a book title, author, or Gutenberg ID")
     local = db.find_local(conn, query)
-    if local and local[0]["rank"] <= 1:
+    if local:
         best_local = [public_local(row) for row in local if row["rank"] == local[0]["rank"]]
-        if len(best_local) == 1:
+        if local[0]["rank"] <= 1 and len(best_local) == 1:
             return {"status": "local", "book": best_local[0]}
-        if local[0]["rank"] == 0:
-            return {"status": "local_candidates", "candidates": best_local}
+        return {"status": "local_candidates", "candidates": [public_local(row) for row in local]}
 
     candidates = {}
-    for book in source.catalog(query=query, pages=8):
+    for book in source.catalog(query=query, pages=8, language=""):
         rank = match_rank(book, key)
         if rank is not None:
             match = (rank, -book.downloads, book.id, book)
@@ -62,9 +74,7 @@ def find_book(conn, source, query):
                 candidates[book.id] = match
     ranked = sorted(candidates.values(), key=lambda match: match[:3])
     if not ranked:
-        return {"status": "local_candidates", "candidates": [public_local(row) for row in local]} if local else {
-            "status": "not_found", "query": query,
-        }
+        return {"status": "not_found", "query": query}
     rank, _, _, book = ranked[0]
     tied = [row for row in ranked if row[0] == rank]
     if rank >= 2 or len(tied) > 1:

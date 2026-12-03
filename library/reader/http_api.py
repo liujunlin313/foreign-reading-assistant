@@ -1,7 +1,6 @@
 
 """Local JSON API that calls the same reading service as the CLI."""
 from contextlib import closing
-from itertools import islice
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import re
@@ -38,13 +37,7 @@ def serve(port, host="127.0.0.1"):
                     term = value("q", "").strip()
                     language = value("language", "")
                     limit = int(value("limit", 6))
-                    if not 1 <= len(term) <= 200 or not 1 <= limit <= 20 or not re.fullmatch(r"(?:[a-z]{2,3})?", language):
-                        raise ValueError("Invalid discovery query")
-                    records = source.catalog(query=term, language=language)
-                    items = [{"id": book.id, "kind": "book", "title": book.title, "authors": book.authors,
-                              "language": book.language, "url": book.source_url, "source_name": "Project Gutenberg"}
-                             for book in islice(records, limit)]
-                    self.reply(200, {"items": items})
+                    self.reply(200, service.discover(source, term, language, limit))
                     return
                 with closing(db.connect()) as conn:
                     if url.path == "/health":

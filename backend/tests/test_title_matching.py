@@ -8,6 +8,7 @@ def test_known_translations_refer_to_real_editions(query):
     assert matcher.rank("Le rouge et le noir: chronique du XIXe siècle") == 0
     assert matcher.rank("The Red and the Black: A Chronicle of 1830") == 0
     assert matcher.rank("An unrelated story", "Stendhal") is None
+    assert matcher.rank("John Black, the Apostle of the Red River") is None
 
 
 @pytest.mark.parametrize("query", ["coast river", "riverandcoast", "rivercoast", "coastandriver"])
