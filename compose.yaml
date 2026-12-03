@@ -50,6 +50,7 @@ services:
       SMTP_USERNAME: ${APP_SMTP_USERNAME:-}
       SMTP_PASSWORD: ${APP_SMTP_PASSWORD:-}
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-flash}
     volumes:
       - learning:/opt/reader/backend/data
     depends_on:

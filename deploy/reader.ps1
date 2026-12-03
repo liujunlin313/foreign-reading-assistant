@@ -19,6 +19,29 @@ function Compose {
     & docker compose --env-file $cred --env-file $app --env-file $net -f (Join-Path $root 'compose.yaml') @args
     if ($LASTEXITCODE -ne 0) { throw "Docker Compose failed (exit $LASTEXITCODE)." }
 }
+function Start-DockerEngine {
+    if (!(Get-Command docker -ErrorAction SilentlyContinue)) { throw 'Install Docker Desktop with Linux containers first.' }
+    function LinuxEngineReady {
+        $ErrorActionPreference = 'Continue'
+        $system = & docker info --format '{{.OSType}}' 2>$null
+        if ($LASTEXITCODE -eq 0 -and $system -eq 'windows') { throw 'Switch Docker Desktop to Linux containers.' }
+        return ($LASTEXITCODE -eq 0 -and $system -eq 'linux')
+    }
+    if (LinuxEngineReady) { return }
+    $dockerRoot = (Get-Item (Get-Command docker).Source).Directory.Parent.Parent.FullName
+    $desktop = @(
+        (Join-Path $dockerRoot 'Docker Desktop.exe')
+        (Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe')
+        (Join-Path $env:LOCALAPPDATA 'Programs\DockerDesktop\Docker Desktop.exe')
+    ) | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    if (!$desktop) { throw 'Open Docker Desktop, then run the launcher again.' }
+    Start-Process -FilePath $desktop -WindowStyle Hidden
+    $limit = [datetime]::UtcNow.AddMinutes(5)
+    while (!(LinuxEngineReady)) {
+        if ([datetime]::UtcNow -gt $limit) { throw 'Docker Desktop did not become ready within 5 minutes. Check its status.' }
+        Start-Sleep -Seconds 3
+    }
+}
 function PhysicalNetwork {
     $physical = @(Get-NetAdapter -Physical | Where-Object Status -eq 'Up' | Select-Object -ExpandProperty ifIndex)
     @(Get-NetIPConfiguration | Where-Object { $physical -contains $_.InterfaceIndex -and $_.IPv4Address -and $_.IPv4DefaultGateway })
@@ -47,11 +70,17 @@ if ($Action -in @('prepare','start')) {
     if ($LocalOnly) { $LanIp='127.0.0.1' }
     if (!$LanIp) {
         $choices = @(PhysicalNetwork)
-        if ($choices.Count -ne 1) {
-            $choices | Select-Object InterfaceAlias,@{n='Address';e={$_.IPv4Address.IPAddress}} | Out-Host
-            throw 'Choose a physical Wi-Fi or Ethernet address with -LanIp, or use -LocalOnly.'
+        $addresses = @($choices | ForEach-Object { $_.IPv4Address.IPAddress })
+        $previous = if (Test-Path $net) { (ConvertFrom-StringData (Get-Content $net -Raw)).LAN_IP }
+        if ($addresses -contains $previous) { $LanIp = $previous }
+        elseif ($addresses.Count -eq 1) { $LanIp = $addresses[0] }
+        elseif (!$addresses.Count) { $LanIp = '127.0.0.1' }
+        else {
+            $wifi = @(Get-NetAdapter -Physical | Where-Object { $_.Status -eq 'Up' -and $_.NdisPhysicalMedium -in @(1,9,'WirelessLan','Native802_11') })
+            $wirelessIp = @($choices | Where-Object { $_.InterfaceIndex -in $wifi.ifIndex } | ForEach-Object { $_.IPv4Address.IPAddress })
+            if ($wirelessIp.Count -ne 1) { throw "Choose the hotspot address with -LanIp. Available: $($addresses -join ', ')." }
+            $LanIp = $wirelessIp[0]
         }
-        $LanIp = @($choices[0].IPv4Address)[0].IPAddress
     }
     $ip = [Net.IPAddress]::Parse($LanIp)
     if ($ip.AddressFamily -ne 'InterNetwork' -or $LanIp -eq '0.0.0.0' -or !(Get-NetIPAddress -IPAddress $LanIp -ErrorAction SilentlyContinue)) {throw 'Choose an IPv4 address assigned to this computer.'}
@@ -68,8 +97,20 @@ if ($Action -in @('prepare','start')) {
         }
     }
     if ($Action -eq 'prepare') { Write-Host 'Deployment settings prepared.'; return }
-    Compose build web
-    Compose up -d --wait --wait-timeout 240
+    Start-DockerEngine
+    $keyPath = Join-Path $state 'deepseek-api-key.txt'
+    $previousKey = $env:DEEPSEEK_API_KEY
+    try {
+        if (Test-Path -LiteralPath $keyPath -PathType Leaf) {
+            $localKey = [IO.File]::ReadAllText($keyPath).Trim()
+            if ($localKey -match '\s') { throw 'The DeepSeek key file must contain one key on one line.' }
+            if ($localKey) { $env:DEEPSEEK_API_KEY = $localKey }
+        }
+        Compose build web
+        Compose up -d --wait --wait-timeout 240
+    } finally {
+        $env:DEEPSEEK_API_KEY = $previousKey
+    }
     Show-Links
 } else {
     if (!(Test-Path $net)) {throw 'Start this deployment first.'}
