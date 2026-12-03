@@ -7,6 +7,7 @@ from sqlalchemy import func, or_, select, text
 
 from app.models.entities import Article, Paragraph
 from app.services.catalog_access import visible_articles
+from app.services.title_search import title_rank
 
 
 @lru_cache(maxsize=1)
@@ -15,10 +16,12 @@ def traditional_converter():
     return OpenCC("s2t")
 
 
-def search(db, actor, query, language, source, low, high, limit):
+def search(db, actor, query, language, source, low, high, limit, topic=None):
     filters = [visible_articles(actor), Article.status == "ready", Article.is_archived.is_(False)]
     if language:
         filters.append(Article.language == language)
+    if topic:
+        filters.append(Article.category == topic)
     if source:
         filters.append(Article.source_name == source)
     if low is not None:
@@ -40,7 +43,7 @@ def search(db, actor, query, language, source, low, high, limit):
             version_id=Paragraph.version_id.type, body=Paragraph.content.type, position=Paragraph.paragraph_index.type).subquery()
     # Apply language, account visibility and publication filters before limiting the number of materials.
     content_match = select(candidate.c.version_id).where(candidate.c.version_id == Article.current_version_id).exists()
-    title_match = or_(*(Article.title.icontains(t, autoescape=True) for t in terms))
+    title_match = or_(*(title_rank(db, t, Article.title, Article.author).is_not(None) for t in terms))
     rows = db.scalars(select(Article).where(*filters, or_(title_match, content_match))
                       .order_by(Article.title, Article.id).limit(limit)).all()
     ids = [row.current_version_id for row in rows]

@@ -113,13 +113,13 @@ async def upload_article(request: Request, title: str | None = None, filename: s
 
 
 @router.get("/articles/search")
-def search_articles(q: str, source_name: str | None = None, difficulty_min: int | None = None, difficulty_max: int | None = None, limit: int = 20, db: Session = Depends(get_db), language: str | None = None):
+def search_articles(q: str, source_name: str | None = None, difficulty_min: int | None = None, difficulty_max: int | None = None, limit: int = 20, db: Session = Depends(get_db), language: str | None = None, topic: str | None = None):
     ensure_user(db)
     query = q.strip()
     if not query or len(query) > 200 or not 1 <= limit <= 100:
         raise HTTPException(422, "请输入 1–200 个字符，结果上限为 100")
     from app.services.article_search import search
-    return search(db, current_user_id(), query, language, source_name, difficulty_min, difficulty_max, limit)
+    return search(db, current_user_id(), query, language, source_name, difficulty_min, difficulty_max, limit, topic)
 
 
 @router.get("/articles/{article_id}/content", response_model=ArticleContentRead)

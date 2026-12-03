@@ -3,8 +3,10 @@
 from functools import lru_cache
 from contextlib import closing
 from reader_lexicon.analysis import occurrences
+from reader_lexicon.titles import TitleQuery
 from reading_terms import profile
 import hashlib
+from heapq import nsmallest
 import os
 import re
 from pathlib import Path
@@ -130,28 +132,36 @@ def get_book(conn, book_id):
 
 
 def find_local(conn, query, limit=12):
-    key = normalize(query)
-    if not key:
-        return []
-    return conn.execute(f"""
-        SELECT {BOOK_FIELDS},
-               CASE WHEN normalized_title=%s THEN 0 WHEN normalized_title LIKE %s THEN 1
-                    WHEN normalized_title LIKE %s THEN 2 ELSE 3 END AS rank
-        FROM books WHERE normalized_title LIKE %s OR normalized_authors LIKE %s
-        ORDER BY rank, downloads DESC, id LIMIT %s
-        """, (key, key + " %", f"%{key}%", f"%{key}%", f"%{key}%", limit)).fetchall()
+    return ranked_books(conn, query, limit)
+
+
+def ranked_books(conn, query, limit, minimum=0, maximum=5, language=""):
+    matcher = TitleQuery(query)
+    numeric_id = int(query) if query.isascii() and query.isdecimal() and len(query) <= 10 else None
+    metadata = conn.execute(f"""
+        SELECT {BOOK_FIELDS}, d.difficulty_level, d.difficulty_detail, downloads
+        FROM books LEFT JOIN book_difficulty d ON d.book_id=books.id AND d.version_id=books.current_version
+        WHERE (%s = '' OR language = %s) AND coalesce(d.difficulty_level,0) BETWEEN %s AND %s
+        """, (language, language, minimum, maximum))
+    def matches():
+        for row in metadata:
+            rank = 0 if numeric_id == row["id"] else matcher.rank(row["title"], " ".join(row["authors"]))
+            if rank is not None:
+                yield dict(row, rank=rank)
+    return nsmallest(limit, matches(), key=lambda r: (r["rank"], -r["downloads"], r["id"]))
 
 
 def bookshelf(conn, query, offset, limit, minimum=0, maximum=5, language=""):
-    key = normalize(query)
-    numeric_id = int(key) if key.isascii() and key.isdigit() and len(key) <= 9 else 0
-    rows = conn.execute(f"""
+    if query:
+        rows = ranked_books(conn, query, offset+limit+1, minimum, maximum, language)[offset:]
+    else:
+        rows = conn.execute(f"""
         SELECT {BOOK_FIELDS}, d.difficulty_level, d.difficulty_detail FROM books
         LEFT JOIN book_difficulty d ON d.book_id=books.id AND d.version_id=books.current_version
-        WHERE (%s = '' OR books.language = %s) AND coalesce(d.difficulty_level,0) BETWEEN %s AND %s AND (%s = '' OR id = %s OR normalized_title LIKE %s OR normalized_authors LIKE %s)
-        ORDER BY (normalized_title = %s) DESC, downloads DESC, id
+        WHERE (%s = '' OR books.language = %s) AND coalesce(d.difficulty_level,0) BETWEEN %s AND %s
+        ORDER BY downloads DESC, id
         LIMIT %s OFFSET %s
-        """, (language, language, minimum, maximum, key, numeric_id, f"%{key}%", f"%{key}%", key, limit + 1, offset)).fetchall()
+        """, (language, language, minimum, maximum, limit + 1, offset)).fetchall()
     return {"books": rows[:limit], "next_offset": offset + limit if len(rows) > limit else None}
 
 

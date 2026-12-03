@@ -10,6 +10,7 @@ from app.models.entities import Article, ArticleVersion, Paragraph
 from app.services.catalog_topics import TOPICS
 from app.services.catalog_access import can_read
 from app.services.editions import EDITION_LABELS
+from app.services.title_search import title_rank
 
 router = APIRouter(tags=["catalog"])
 
@@ -33,8 +34,11 @@ def catalog(q: str = Query("", max_length=150), language: str = "", provider: st
     base = select(Article, PublicArticle, excerpt).join(PublicArticle, Article.id == PublicArticle.article_id)
     if topic:
         base = base.where(Article.category == topic)
+    ordering = [Article.published_at.desc(), Article.id]
     if q.strip():
-        base = base.where(Article.title.icontains(q.strip(), autoescape=True))
+        rank = title_rank(db, q.strip(), Article.title, Article.author)
+        base = base.where(rank.is_not(None))
+        ordering.insert(0, rank)
     if language:
         base = base.where(PublicArticle.language == language)
     if provider:
@@ -42,7 +46,7 @@ def catalog(q: str = Query("", max_length=150), language: str = "", provider: st
     if difficulty:
         base = base.where(Article.difficulty_level == difficulty)
     total = db.scalar(select(func.count()).select_from(base.subquery()))
-    rows = db.execute(base.order_by(Article.published_at.desc(), Article.id).limit(limit).offset(offset)).all()
+    rows = db.execute(base.order_by(*ordering).limit(limit).offset(offset)).all()
     facets = db.execute(select(PublicArticle.language, PublicArticle.provider, Article.source_name, Article.category)
                         .join(Article, Article.id == PublicArticle.article_id).distinct()).all()
     return {"total": total, "items": [brief(a, e, excerpt) for a, e, excerpt in rows],
