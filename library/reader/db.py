@@ -12,7 +12,7 @@ from pathlib import Path
 import psycopg
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from reading_metrics import reading_difficulty
+from reading_metrics import ENGLISH_METHOD, reading_difficulty
 
 from .gutenberg import SourceError
 from .matching import normalize
@@ -43,7 +43,7 @@ def connect():
     return psycopg.connect(url, row_factory=dict_row, connect_timeout=5, autocommit=True)
 
 
-def rate_book(conn, book_id, version):
+def rate_book(conn, book_id, version, language="en"):
     # Sample within three chapters spread across the book, including single-chapter works.
     sections = conn.execute("""SELECT section_no, block_count FROM sections WHERE book_id=%s AND version_id=%s
                                ORDER BY section_no""", (book_id, version)).fetchall()
@@ -58,20 +58,25 @@ def rate_book(conn, book_id, version):
                             (book_id, version, section["section_no"], start)).fetchall()
         for row in rows:
             samples[(section["section_no"], row["block_no"])] = row["body"]
-    level, detail = reading_difficulty("\n".join(samples.values()))
+    level, detail = reading_difficulty("\n".join(samples.values()), language)
     detail["sample_blocks"] = len(samples)
     conn.execute("""INSERT INTO book_difficulty VALUES (%s,%s,%s,%s)
-                    ON CONFLICT (book_id,version_id) DO NOTHING""", (book_id, version, level, Jsonb(detail)))
+                    ON CONFLICT (book_id,version_id) DO UPDATE SET
+                      difficulty_level=excluded.difficulty_level, difficulty_detail=excluded.difficulty_detail""",
+                 (book_id, version, level, Jsonb(detail)))
 
 
 def initialize(conn):
     with conn.transaction():
         conn.execute("SELECT pg_advisory_xact_lock(889621, 0)")
         conn.execute((ROOT / "database" / "schema.sql").read_text(encoding="utf-8"))
-        missing = conn.execute("""SELECT b.id, b.current_version FROM books b LEFT JOIN book_difficulty d
-                                  ON d.book_id=b.id AND d.version_id=b.current_version WHERE d.book_id IS NULL""").fetchall()
+        missing = conn.execute("""SELECT b.id, b.current_version, b.language FROM books b LEFT JOIN book_difficulty d
+                                  ON d.book_id=b.id AND d.version_id=b.current_version
+                                  WHERE d.difficulty_detail->>'method' IS DISTINCT FROM
+                                  CASE WHEN b.language='en' THEN %s ELSE 'script_length_v1' END""",
+                               (ENGLISH_METHOD,)).fetchall()
         for row in missing:
-            rate_book(conn, row["id"], row["current_version"])
+            rate_book(conn, row["id"], row["current_version"], row["language"])
 
 
 def import_book(conn, book, original, checksum):

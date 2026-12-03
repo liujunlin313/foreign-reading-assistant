@@ -67,12 +67,12 @@ def init_db():
     # Backfill imported data from earlier versions without reclassifying unchanged rows.
     from sqlalchemy import select, update
     from app.models.entities import Article, ArticleVersion
-    from reading_metrics import reading_difficulty
+    from reading_metrics import ENGLISH_METHOD, reading_difficulty
     with SessionLocal.begin() as session:
         pending = session.execute(select(Article.id, Article.current_version_id, Article.difficulty_detail, Article.language)
                                   .where(Article.current_version_id.is_not(None))).all()
         for article_id, version_id, detail, language in pending:
-            if (detail or {}).get("method") == ("sentence_length_v2" if language == "en" else "script_length_v1"):
+            if (detail or {}).get("method") == (ENGLISH_METHOD if language == "en" else "script_length_v1"):
                 continue
             body = session.scalar(select(ArticleVersion.plain_text).where(ArticleVersion.id == version_id))
             if body is not None:
