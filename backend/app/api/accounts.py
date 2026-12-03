@@ -16,6 +16,7 @@ from app.models.accounts import AccountChallenge, AccountCredential, LoginSessio
 from app.models.entities import User, uid
 from app.services import account_security as security
 from app.services.login_history import record_login
+from app.services.avatars import describe as describe_avatar
 
 router = APIRouter(prefix="/auth", tags=["accounts"])
 SESSION_SECONDS = 14 * 86400
@@ -70,7 +71,8 @@ def ip(request):
 def public_user(db, user_id):
     user = db.get(User, user_id)
     credential = db.get(AccountCredential, user_id)
-    return {"id": user.id, "username": user.username, "email": credential.verified_email}
+    return {"id": user.id, "username": user.username, "email": credential.verified_email,
+            "avatar": describe_avatar(db, user_id)}
 
 
 def start_session(db, user_id, request, response, action="login"):

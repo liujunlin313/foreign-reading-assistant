@@ -13,12 +13,16 @@ $state = Join-Path $root '.reader-local'
 $cred = Join-Path $state 'db.env'
 $net = Join-Path $state 'network.env'
 $app = Join-Path $state 'app.env'
+$avatarCred = Join-Path $state 'avatars.env'
 $owner = Join-Path $state 'desktop-owner.txt'
 function Write-Utf8($path, $value) {
     [IO.File]::WriteAllText($path, $value, [Text.UTF8Encoding]::new($false))
 }
 function Compose {
     $files = @('-f', (Join-Path $root 'compose.yaml'))
+    if (Test-Path -LiteralPath $avatarCred) {
+        $files += @('--env-file', $avatarCred, '-f', (Join-Path $PSScriptRoot 'avatars.yaml'))
+    }
     if ((ConvertFrom-StringData (Get-Content $net -Raw)).LAN_IP -ne '127.0.0.1') {
         $files += @('-f', (Join-Path $PSScriptRoot 'loopback.yaml'))
     }
@@ -76,11 +80,12 @@ function Check-DesktopIdle {
 }
 function Start-Reader {
     [void][IO.Directory]::CreateDirectory($state)
-    if (!(Test-Path $cred)) {
+    foreach ($entry in @(@{ Path=$cred; Key='DB_PASSWORD' }, @{ Path=$avatarCred; Key='AVATAR_STORAGE_PASSWORD' })) {
+        if (Test-Path -LiteralPath $entry.Path) { continue }
         $bytes = New-Object byte[] 32
         $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
         try { $rng.GetBytes($bytes) } finally { $rng.Dispose() }
-        Write-Utf8 $cred ('DB_PASSWORD=' + [BitConverter]::ToString($bytes).Replace('-',''))
+        Write-Utf8 $entry.Path ($entry.Key + '=' + [BitConverter]::ToString($bytes).Replace('-',''))
     }
     if (!(Test-Path $app)) { Write-Utf8 $app "# Optional application settings for SMTP and DeepSeek" }
     if ($LocalOnly) { $LanIp='127.0.0.1' }

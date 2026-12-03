@@ -1,5 +1,5 @@
 """Account private credentials, expiring sessions and one-time challenges."""
-from sqlalchemy import ForeignKey, Index, Integer, String
+from sqlalchemy import ForeignKey, Index, Integer, LargeBinary, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base
@@ -10,6 +10,14 @@ class AccountCredential(Base):
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     password_hash: Mapped[str] = mapped_column(String(200))
     verified_email: Mapped[str | None] = mapped_column(String(254), unique=True)
+
+
+class AccountAvatar(Base):
+    __tablename__ = "account_avatars"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    choice: Mapped[str] = mapped_column(String(64))
+    # Standalone installs and portable private backups keep the sanitized thumbnail here.
+    thumbnail: Mapped[bytes | None] = mapped_column(LargeBinary)
 
 
 class LoginSession(Base):

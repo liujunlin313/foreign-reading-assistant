@@ -17,7 +17,10 @@ def compose(*args, stdin=None, stdout=None, capture=False):
     command = ["docker", "compose"]
     for env in ("db.env", "app.env", "network.env"):
         command.extend(["--env-file", str(STATE / env)])
-    command.extend(["-f", str(ROOT / "compose.yaml"), *args])
+    command.extend(["-f", str(ROOT / "compose.yaml")])
+    if (STATE / "avatars.env").is_file():
+        command.extend(["--env-file", str(STATE / "avatars.env"), "-f", str(ROOT / "deploy/avatars.yaml")])
+    command.extend(args)
     return subprocess.run(command, cwd=ROOT, stdin=stdin, stdout=subprocess.PIPE if capture else stdout, check=True).stdout
 
 

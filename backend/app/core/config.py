@@ -8,6 +8,10 @@ class Settings(BaseSettings):
     library_base_url: str = "http://127.0.0.1:8765"
     default_user_id: str = "local-user"
     cookie_secure: bool = False
+    avatar_minio_endpoint: str = ""
+    avatar_minio_user: str = ""
+    avatar_minio_password: SecretStr = SecretStr("")
+    avatar_minio_tls: bool = True
     smtp_host: str = ""
     smtp_port: int = 587
     smtp_security: Literal["ssl", "starttls", "local"] = "starttls"

@@ -55,6 +55,15 @@ def private_snapshot():
         path = Path(work) / "accounts.sqlite"
         with sqlite3.connect(LEARNING.as_uri() + "?mode=ro", uri=True) as src, sqlite3.connect(path) as dst:
             src.backup(dst)
+            if dst.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='account_avatars'").fetchone():
+                # Embed private thumbnails in this snapshot for restoration on a different host.
+                sys.path.insert(0, str(LEARNING.parent.parent))
+                from app.services.avatars import get_thumbnail
+                for owner, choice in dst.execute(
+                        "SELECT user_id, choice FROM account_avatars WHERE length(choice)=64 AND thumbnail IS NULL"
+                ).fetchall():
+                    dst.execute("UPDATE account_avatars SET thumbnail=? WHERE user_id=?",
+                                (get_thumbnail(owner, choice, None), owner))
             for table in ("login_sessions", "account_challenges", "account_request_budgets"):
                 if dst.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (table,)).fetchone():
                     dst.execute(f"DELETE FROM {table}")
