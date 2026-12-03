@@ -1,7 +1,7 @@
 from functools import lru_cache
 from reader_lexicon import base_language, lookup, normalize, table
 from reader_lexicon.basic import LOCAL
-from reader_lexicon.acronyms import acronym_entry, acronym_key
+from reader_lexicon.acronyms import CONNECTORS, ENGLISH_WORD, acronym_entry, acronym_key
 
 
 # These readers' glosses also cover grammatical words absent from WordNet and
@@ -27,11 +27,48 @@ def chinese_terms_by_sense():
     return terms
 
 
+@lru_cache(maxsize=1)
+def dictionary_initials():
+    """Accept a spelled-out name only when WordNet links both forms to the same sense."""
+    result = {}
+    en = table("en")
+    for phrase, senses in en.items():
+        if " " not in phrase:
+            continue
+        words = phrase.split()
+        if not all(ENGLISH_WORD.fullmatch(w) for w in words):
+            continue
+        for parts in (words, [w for w in words if w not in CONNECTORS]):
+            initials = "".join(w[0] for w in parts)
+            if not 2 <= len(initials) <= 12 or initials not in en:
+                continue
+            for sense in set(senses.split()).intersection(en[initials].split()):
+                result.setdefault(initials.upper(), {})[(phrase, sense)] = parts
+    return result
+
+
+def resolve_acronym(short, language, text="", start=0):
+    entry = acronym_entry(short, language, text, start)
+    if entry.get("full_form"):
+        return entry
+    names = dictionary_initials().get(short, {})
+    if len(names) != 1:
+        return entry
+    (name, sense), parts = next(iter(names.items()))
+    zh = "；".join(chinese_terms_by_sense().get(sense, ()))
+    en = table("definitions")[sense]
+    return {**entry, "full_form": name, "gloss_zh": zh or None, "detail_en": en,
+            "definition": zh or en, "definition_language": "zh" if zh else "en",
+            "source": "Princeton WordNet" + (" / Chinese Open Wordnet" if zh else ""),
+            "source_url": "https://wordnet.princeton.edu/",
+            "components": [{"letter": letter, "word": word} for letter, word in zip(short, parts)]}
+
+
 @lru_cache(maxsize=16384)
 def local_entry(lemma,language):
     short = acronym_key(lemma)
     if short:
-        return acronym_entry(short, language)
+        return resolve_acronym(short, language)
     lang = base_language(language)
     key = normalize(lemma, lang)
     if lang == "en" and key in PHRASE_DETAILS:
@@ -60,6 +97,6 @@ def local_entry(lemma,language):
 
 def entry_for_anchor(hit, language, text):
     if hit.kind == "acronym":
-        return acronym_entry(hit.lemma, language, text, hit.start)
+        return resolve_acronym(hit.lemma, language, text, hit.start)
     return local_entry(hit.lemma, language)
 

@@ -72,12 +72,15 @@
     const lexicon=(await cached(word))?.lexicon;
     if(!lexicon)return null;
     const seen=new Set(),options=[];
-    for(const [start,end,lemma,kind] of lexicon.spans[word.block_no]||[]){
+    for(const [start,end,lemma,kind,entryKey] of lexicon.spans[word.block_no]||[]){
       if(start>word.start||end<word.end)continue;
       const key=JSON.stringify([start,end,lemma]);
       if(seen.has(key))continue;
       seen.add(key);
-      options.push({...lexicon.entries[lemma],surface:Array.from(word.text).slice(start,end).join(''),lemma,kind,start,end});
+      const surface=Array.from(word.text).slice(start,end).join('');
+      // Previously downloaded chapters may contain a lowercased or stemmed acronym.
+      if (/^(?:[A-Z][A-Z0-9]{1,11}|(?:[A-Z]\.){2,8}|PLoS)$/.test(surface) && kind !== 'acronym') continue;
+      options.push({...lexicon.entries[entryKey || lemma],surface,lemma,kind,start,end});
     }
     if(!options.some(o=>o.start===word.start&&o.end===word.end)){
       options.unshift({start:word.start,end:word.end,surface:word.term,kind:'selected',term_language:word.language});

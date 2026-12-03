@@ -150,7 +150,7 @@ def occurrences(text, term, language, mode):
         bases = set(english_bases(query[0]))
         tokens=list(EN_WORD.finditer(text))
         for i,t in enumerate(tokens):
-            if not bases.intersection(english_bases(t.group())):
+            if acronym_key(t.group()) or not bases.intersection(english_bases(t.group())):
                 continue
             if len(query)==1:
                 yield t.start(),t.end()

@@ -9,6 +9,7 @@
   const langName=code=>code?langNames.of(code):"未标注";
   let selectionTimer;
   let selectionRequest = 0;
+  let supplementRequest;
 
   function element(tag, label = "", className = "") {
     const node = document.createElement(tag);
@@ -22,10 +23,10 @@
     button.onclick = fn;
     return button;
   }
-  async function json(path, method = "GET", payload) {
+  async function json(path, method = "GET", payload, signal) {
     const headers = {"Content-Type":"application/json"};
     if (window.LinguaAccount?.user) headers["X-Lingua-User"] = LinguaAccount.user.id;
-    const result = await fetch(api + path, {method, headers,
+    const result = await fetch(api + path, {method, headers, signal,
       body: payload ? JSON.stringify(payload) : undefined});
     if (!result.ok) {
       const error = await result.json().catch(() => ({}));
@@ -39,14 +40,22 @@
   document.querySelector(".reader").append(card);
   const header = element("div", "", "study-row");
   const termLabel = element("strong");
-  const dismiss = action("关闭词卡", () => { closeCard(); window.getSelection()?.removeAllRanges(); });
+  const dismiss = action("×", () => { closeCard(); window.getSelection()?.removeAllRanges(); });
+  dismiss.classList.add("word-dismiss");
+  dismiss.setAttribute("aria-label","关闭词卡");
+  dismiss.title="关闭词卡";
   header.append(termLabel, dismiss);
   const choices=element("select");
   choices.setAttribute("aria-label","查词范围");
-  const choiceLabel=element("label","查词范围","word-choice");
-  choiceLabel.append(choices);
-  const gloss = element("p");
+  const choiceLabel=element("details","","word-choice");
+  choiceLabel.append(element("summary","其他查词范围"),choices);
+  const gloss = element("p","","word-gloss");
   gloss.setAttribute("role", "status");
+  const fullForm = element("p", "", "word-full-form");
+  fullForm.lang = "en";
+  const english = element("p", "", "word-english");
+  english.lang = "en";
+  const initials = element("details", "", "word-initials");
   const credit = element("small");
   const buttons = element("div", "", "study-actions");
   const save = action("加入生词本", async () => {
@@ -96,9 +105,13 @@
     finally{networkLookup.disabled=false;}
   });
   buttons.append(save, frequency, networkLookup, action("结合原文解释",()=>document.dispatchEvent(new Event("lingua:explain-selection"))));
-  card.append(header, choiceLabel, gloss, credit, buttons, other);
+  card.append(header, gloss, fullForm, english, initials, credit, choiceLabel, buttons, other);
 
-  function closeCard() { picked=null;active=null; ++selectionRequest; card.hidden = true; }
+  function closeCard() {
+    clearTimeout(selectionTimer);
+    supplementRequest?.abort();
+    picked=null;active=null; ++selectionRequest; card.hidden = true;
+  }
   function getSelectionData() {
     const loc = window.LinguaReader?.location();
     const selection = window.getSelection();
@@ -112,7 +125,8 @@
     prefix.setEnd(range.startContainer, range.startOffset);
     const raw = range.toString();
     const term = raw.trim();
-    if (!/^[\p{L}\p{M}]+(?:[ ’'-][\p{L}\p{M}]+)*$/u.test(term) || term.length > 100) return null;
+    if (term.length > 100 || (!/^[\p{L}][\p{L}\p{M}\d]*(?:[ ’'-][\p{L}\p{M}\d]+)*$/u.test(term) &&
+        !/^(?:[A-Z]\.){2,8}$/.test(term))) return null;
     const start = Array.from(prefix.toString() + raw.slice(0, raw.indexOf(term))).length;
     return {kind:loc.kind, id:String(loc.id), version_id:loc.version_id, title:loc.title,
       language:loc.language||'en',section:Number(loc.section ?? 0), block_no:Number(block.dataset.blockNo), paragraph_id:block.dataset.paragraphId || null,
@@ -120,27 +134,76 @@
   }
   function showDefinition(entry){
     const lang=entry.term_language||active.language;
-    gloss.textContent=entry.definition||'本地词库未收录这一选区，可收藏原句。';
-    gloss.lang=entry.definition_language||'zh-CN';
-    credit.textContent=[langName(lang)+'词条',entry.definition_language?langName(entry.definition_language)+'释义':'',
-      entry.source||''].filter(Boolean).join(' · ');
+    const zh = entry.gloss_zh || (entry.definition_language === 'zh' ? entry.definition : '');
+    const en = entry.detail_en || (entry.definition_language === 'en' ? entry.definition : '');
+    gloss.lang='zh-CN';
+    gloss.textContent = zh || (entry.acronym && !entry.full_form ? '这段原文没有给出可确认的全称。' :
+      en ? '暂无中文释义。' : '暂未查到释义，可先收藏原句。');
+    fullForm.textContent=entry.full_form || '';
+    fullForm.hidden=!fullForm.textContent;
+    english.textContent=en && en !== entry.full_form ? en : '';
+    english.hidden=!english.textContent;
+    initials.replaceChildren();
+    initials.hidden=!entry.components?.length;
+    if(!initials.hidden){
+      const pairs=element('dl');
+      for(const part of entry.components){
+        const pair=element('div');
+        pair.append(element('dt',part.letter),element('dd',part.word));
+        pairs.append(pair);
+      }
+      pairs.lang='en';
+      initials.append(element('summary','字母拆解'),pairs);
+    }
+    credit.textContent=[langName(lang)+'词条',entry.source].filter(Boolean).join(' · ');
     if(entry.source_url && /^https?:\/\//i.test(entry.source_url)){
       const link=element('a','词典来源');link.href=entry.source_url;link.target='_blank';link.rel='noopener noreferrer';
       credit.append(' · ',link);
     }
-    networkLookup.hidden=Boolean(entry.definition)||!navigator.onLine;
+    networkLookup.hidden=Boolean(entry.definition || entry.acronym)||!navigator.onLine;
+  }
+  function resetDetails(){
+    for(const node of [english,fullForm,initials,choiceLabel])node.hidden=true;
+    initials.open=false;choiceLabel.open=false;
+  }
+  function suggested(row, word){
+    const exact=row.start===word.start && row.end===word.end;
+    if(row.kind==='acronym' && row.full_form)return 6;
+    if(exact && /\s/.test(word.term) && row.definition)return 5;
+    if(row.definition && row.kind==='phrase')return 4;
+    if(row.definition && row.kind==='subword' && !exact)return 3;
+    if(row.definition)return 2;
+    return row.kind==='acronym'?1:0;
+  }
+  async function supplement(word, row, result){
+    if(!result?.can_supplement || (row.gloss_zh && row.detail_en) || (row.acronym && !row.full_form))return;
+    const controller = new AbortController();
+    supplementRequest = controller;
+    if (!row.gloss_zh) gloss.textContent='正在补充中文释义…';
+    try{
+      const item=await json('/dictionary/selection/bilingual','POST',{
+        text:word.text,language:word.language,start:word.start,end:word.end,lemma:word.lemma
+      },controller.signal);
+      if(active!==word || controller.signal.aborted)return;
+      Object.assign(row,item);
+      word.definition=row.definition||null;
+      word.definition_language=row.definition_language||null;
+      showDefinition(row);
+    }catch{
+      if(active===word && !controller.signal.aborted)showDefinition(row);
+    }
   }
   function displayOptions(word,result){
     const rows=result?.options?.length?result.options:[{start:word.start,end:word.end,surface:word.term,kind:'selected',term_language:word.language}];
+    rows.sort((a,b)=>suggested(b,word)-suggested(a,word) || (b.end-b.start)-(a.end-a.start));
     choices.replaceChildren(...rows.map((item,i)=>{
-      const label=item.lemma&&item.lemma!==item.surface?item.surface+' → '+item.lemma:item.surface;
+      const label=item.lemma && item.lemma.toLowerCase()!==item.surface.toLowerCase()?item.surface+' → '+item.lemma:item.surface;
       return new Option(label,i);
     }));
     choiceLabel.hidden=rows.length<2;
-    const first=rows.findIndex(o=>o.start===word.start&&o.end===word.end&&o.definition);
-    const next=rows.findIndex(o=>o.definition);
-    choices.selectedIndex=first>=0?first:Math.max(0,next);
+    choices.selectedIndex=0;
     function choose(){
+      supplementRequest?.abort();initials.open=false;
       const row=rows[choices.selectedIndex];
       active={...word,term:row.surface,start:row.start,end:row.end,lemma:row.lemma||null,
         definition:row.definition||null,definition_language:row.definition_language||null};
@@ -148,9 +211,10 @@
       other.replaceChildren();save.disabled=false;save.textContent='加入生词本';
       frequency.disabled=!navigator.onLine;
       showDefinition(row);
-      if(!row.definition&&!result?.coverage?.local){
+      if(!row.acronym&&!row.definition&&!result?.coverage?.local){
         gloss.textContent=navigator.onLine?'该语种可用在线词典查询，也可收藏原句。':'此材料未保存该词条的离线释义，可先收藏原句。';
       }
+      if (row.lemma) void supplement(active,row,result);
     }
     choices.onchange=choose;choose();
   }
@@ -163,7 +227,8 @@
     if(picked&&['id','version_id','section','block_no','start','end'].every(k=>picked[k]===word[k]))return;
     picked=word;active=null;
     const serial=++selectionRequest;
-    termLabel.textContent=word.term;gloss.textContent='正在查询…';credit.replaceChildren();other.replaceChildren();choiceLabel.hidden=true;
+    supplementRequest?.abort();
+    termLabel.textContent=word.term;gloss.textContent='正在查询…';credit.replaceChildren();other.replaceChildren();resetDetails();
     card.hidden=false;save.disabled=true;networkLookup.hidden=true;
     try{
       let data;
@@ -181,6 +246,21 @@
   document.addEventListener("selectionchange", () => {
     clearTimeout(selectionTimer);
     selectionTimer = setTimeout(() => showLookup(false), 220);
+  });
+  // Wait for the native selection gesture to finish. A capture-phase dismissal
+  // would discard a word before the assistant or an annotation button used it.
+  let touchStart;
+  document.addEventListener("pointerdown", event => {
+    touchStart = event.pointerType === "touch" ? {visible:!card.hidden, request:selectionRequest} : null;
+  }, {passive:true});
+  document.addEventListener("click", event => {
+    if (card.hidden || card.contains(event.target) ||
+        event.target.closest("button, a, input, textarea, select, label, summary, dialog, [contenteditable=true], [role=separator]")) return;
+    if (touchStart && (!touchStart.visible || touchStart.request !== selectionRequest)) return;
+    const current=getSelectionData();
+    if (current && (!picked || ['id','version_id','section','block_no','start','end'].some(k=>current[k]!==picked[k]))) return;
+    closeCard();
+    if(current)window.getSelection()?.removeAllRanges();
   });
   wordButton.textContent = "划词查义";
   wordButton.onclick = () => showLookup(true);

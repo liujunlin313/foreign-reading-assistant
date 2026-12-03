@@ -22,6 +22,7 @@ def test_publisher_and_organization_keep_their_initials_and_offsets():
     org, = select_word(text, "WHO")
     assert org["gloss_zh"] == "世界卫生组织" and org["detail_en"]
     assert [text[a:b] for a, b in occurrences(text, "WHO", "en", "lemma")] == ["WHO"]
+    assert [text[a:b] for a, b in occurrences(text, "who", "en", "lemma")] == ["who"]
     assert select_word(text, "who")[0]["gloss_zh"].startswith("谁")
 
 
@@ -46,6 +47,10 @@ def test_explicit_expansion_overrides_dictionary_and_round_trips_offline():
 def test_unknown_initials_have_no_invented_expansion_and_ordinary_word_has_both_languages():
     entry, = select_word("We consulted ZZZQ.", "ZZZQ")
     assert entry["acronym"] and not entry.get("full_form") and not entry.get("definition")
+    nasa, = select_word("NASA issued the report.", "NASA")
+    assert nasa["full_form"] == "national aeronautics and space administration" and nasa["detail_en"]
+    ambiguous, = select_word("The MS was recorded.", "MS")
+    assert not ambiguous.get("full_form")
     for text, surface in (("A curious dolphin.", "dolphin"), ("They took it into account.", "took")):
         rows = select_word(text, surface)
         if surface == "took":

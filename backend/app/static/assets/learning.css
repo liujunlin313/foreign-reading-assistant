@@ -39,3 +39,27 @@
 }
 #closeInsights:hover { background: #edf2eb; }
 #closeInsights:focus-visible { outline: 2px solid #27735b; }
+
+.word-card .study-row { flex-wrap: nowrap; align-items: start; }
+.word-card .word-dismiss {
+  flex: none;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #496558;
+  font: 1.45rem/1 sans-serif;
+}
+.word-card .word-gloss { font-weight: 650; }
+.word-card .word-full-form { margin-bottom: .15rem; font-weight: 600; }
+.word-card .word-english { line-height: 1.55; }
+.word-card small { color: #506655; margin-block: .45rem; }
+.word-card details { display: block; margin-block: .5rem; font-size: .9rem; }
+.word-card details[hidden] { display: none; }
+.word-card summary { color: #285042; cursor: pointer; padding-block: .35rem; }
+.word-card summary:focus-visible { outline: 2px solid #34734b; outline-offset: 2px; }
+.word-initials dl { display: flex; flex-wrap: wrap; gap: .35rem 1rem; margin: .3rem 0 .5rem; }
+.word-initials dl div { display: inline-flex; gap: .35rem; }
+.word-initials dt { font-weight: 700; }
+.word-initials dd { margin: 0; }
