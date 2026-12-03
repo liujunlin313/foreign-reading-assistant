@@ -31,7 +31,7 @@
   <div class="rail-title"><h2>书架</h2><button class="text-action" id="openImport">＋ 导入</button></div>
   <form id="catalogForm" class="shelf-controls" role="search" aria-label="查找阅读材料">
     <div class="query-line"><input class="field" id="catalogQuery" type="search" aria-label="书名、文章名或作者" placeholder="搜书名、文章名或作者" maxlength="150"><button class="primary" type="submit">查找</button></div>
-    <div class="filters-line"><select class="tool-select" id="catalogLanguage" aria-label="语种"><option value="">全部语种</option><option value="en">英语</option></select><select class="tool-select" id="catalogLevel" aria-label="参考难度"><option value="">全部难度</option></select><select class="tool-select" id="catalogTopic" aria-label="外刊主题"><option value="">全部主题</option></select></div>
+    <div class="filters-line"><label class="facet"><span class="facet-short" aria-hidden="true">语种</span><select class="tool-select" id="catalogLanguage" aria-label="语种"><option value="">全部语种</option><option value="en">英语</option></select></label><label class="facet"><span class="facet-short" aria-hidden="true">难度</span><select class="tool-select" id="catalogLevel" aria-label="参考难度"><option value="">全部难度</option></select></label><label class="facet"><span class="facet-short" aria-hidden="true">主题</span><select class="tool-select" id="catalogTopic" aria-label="外刊主题"><option value="">全部主题</option></select></label></div>
   </form>
   <section class="rail-group personal-group">
     <div class="rail-title"><h3>我的书</h3><button class="text-action" id="openSavedShelf">管理收藏</button></div>
@@ -76,7 +76,7 @@
       <button type="button" class="close" id="closeMaterial" onclick="closeReader()" aria-label="关闭阅读器">×</button>
     </div>
   </div>
-  <div class="reader-tools" id="readingTools"><button class="tool-btn" id="saveWordBtn" onclick="saveSelectedWord()">加入生词本</button><button class="tool-btn" onclick="changeFont(-1)">A−</button><button class="tool-btn" onclick="changeFont(1)">A＋</button><select class="tool-select" id="fontSize" aria-label="阅读字号" onchange="setFont(this.value)"><option value="14">14 px</option><option value="16" selected>16 px</option><option value="18">18 px</option><option value="20">20 px</option><option value="22">22 px</option><option value="24">24 px</option></select><label class="reader-leading">行距 <select id="readerLeading" class="tool-select" aria-label="阅读行距"><option value="1.5">紧凑</option><option value="1.9">标准</option><option value="2.3">宽松</option></select></label><div class="swatches" title="文字颜色"><button class="swatch selected" style="background:#334454" data-color="#334454" onclick="setColor(this)"></button><button class="swatch" style="background:#315d45" data-color="#315d45" onclick="setColor(this)"></button><button class="swatch" style="background:#315b91" data-color="#315b91" onclick="setColor(this)"></button><button class="swatch" style="background:#765044" data-color="#765044" onclick="setColor(this)"></button><button class="swatch" style="background:#20252b" data-color="#20252b" onclick="setColor(this)"></button></div></div></header><nav id="chapterBar" class="chapter-bar" aria-label="章节和页码" hidden>
+  <div class="reader-tools" id="readingTools"><button class="tool-btn" id="saveWordBtn" onclick="saveSelectedWord()">加入生词本</button><label class="reader-leading">字号 <select class="tool-select" id="fontSize" aria-label="阅读字号" onchange="setFont(this.value)"><option value="14">14 px</option><option value="16" selected>16 px</option><option value="18">18 px</option><option value="20">20 px</option><option value="22">22 px</option><option value="24">24 px</option></select></label><label class="reader-leading">行距 <select id="readerLeading" class="tool-select" aria-label="阅读行距"><option value="1.5">紧凑</option><option value="1.9">标准</option><option value="2.3">宽松</option></select></label><div class="swatches" title="文字颜色"><button class="swatch selected" style="background:#334454" data-color="#334454" onclick="setColor(this)"></button><button class="swatch" style="background:#315d45" data-color="#315d45" onclick="setColor(this)"></button><button class="swatch" style="background:#315b91" data-color="#315b91" onclick="setColor(this)"></button><button class="swatch" style="background:#765044" data-color="#765044" onclick="setColor(this)"></button><button class="swatch" style="background:#20252b" data-color="#20252b" onclick="setColor(this)"></button></div></div></header><nav id="chapterBar" class="chapter-bar" aria-label="章节和页码" hidden>
   <label for="bookChapters">章节</label><select id="bookChapters" class="tool-select"></select>
   <button type="button" id="previousPage" class="tool-btn">上一页</button>
   <button type="button" id="nextPage" class="tool-btn">下一页</button>
@@ -199,7 +199,6 @@ async function saveSelectedWord(){
 }
 function openReader(el){LinguaReader.answer(el)}
 function closeReader(){LinguaReader.close()}
-function changeFont(n){LinguaReader.setStyle({font:readerFont+n})}
 function setFont(v){LinguaReader.setStyle({font:Number(v)})}
 function setColor(el){LinguaReader.setStyle({color:el.dataset.color})}
 </script>
@@ -209,6 +208,7 @@ function setColor(el){LinguaReader.setStyle({color:el.dataset.color})}
 <script src="/assets/account.js"></script>
 <script src="/assets/bookmarks.js"></script>
 <script src="/assets/reader.js"></script>
+<script src="/assets/pane-sizes.js"></script>
 <script src="/assets/offline.js"></script>
 <script src="/assets/review.js"></script>
 <script src="/assets/shelf.js"></script><script src="/assets/insights.js"></script>

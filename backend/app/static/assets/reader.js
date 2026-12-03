@@ -366,6 +366,6 @@
   nightMode(recall('lingua.night')===true);
   night.onclick=()=>{const enabled=!modal.classList.contains('night-reading');nightMode(enabled);remember('lingua.night',enabled);};
   window.addEventListener('pagehide',saveToServer);
-  window.LinguaReader = {open, location, close, answer, setStyle};
+  window.LinguaReader = {open, location, close, answer, setStyle, changeLayout};
   setStyle();
 })();

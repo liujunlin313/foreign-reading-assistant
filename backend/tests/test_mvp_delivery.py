@@ -127,7 +127,8 @@ def test_homepage_contains_markdown_reader_and_single_message_flow(monkeypatch):
         workspace = client.get("/assets/workspace.js").text
     assert "function renderMarkdown" in html
     assert "function openReader" in html
-    assert "changeFont" in html and "setColor" in html
+    assert html.count('id="fontSize"') == 1 and "changeFont(" not in html
+    assert "setFont" in html and "setColor" in html
     assert workspace.count("answerWithCitations(result);") == 1
     assert "result.citations" in workspace and "LinguaReader.open(ref)" in workspace
     assert "body.innerHTML = renderMarkdown(result.answer" in workspace

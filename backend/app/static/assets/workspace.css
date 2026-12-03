@@ -19,7 +19,7 @@ button:focus-visible,select:focus-visible,a:focus-visible,textarea:focus-visible
 .pane-switch {display:none}
 .reading-desk {flex:1;min-height:0;display:grid;grid-template-columns:minmax(215px,22fr) minmax(0,52fr) minmax(235px,26fr)}
 .desk-shelf,.desk-reading,.desk-assistant {min-width:0;min-height:0}
-.desk-shelf {padding:20px 16px 12px;overflow:auto;scrollbar-width:thin}
+.desk-shelf {padding:20px 16px 12px;overflow:auto;scrollbar-width:thin;container-type:inline-size}
 .rail-title,.paper-heading,.paper-bottom {display:flex;justify-content:space-between;gap:8px;align-items:center}
 .rail-title h2,.paper-heading h2 {font:700 21px Georgia,"Songti SC",SimSun,serif;margin:0}
 .rail-title h3 {font-size:15px;margin:0}
@@ -74,8 +74,30 @@ button:disabled {opacity:.55;cursor:default}
 .query-line {display:grid;grid-template-columns:minmax(0,1fr) max-content;align-items:center;gap:6px}
 .query-line input {min-width:0}
 .query-line button {white-space:nowrap}
-.filters-line {display:flex;gap:5px;flex-wrap:wrap}
-.filters-line select {min-width:0;max-width:100%;background:#e4ebe0;padding:7px 5px}
+.filters-line {display:grid;gap:4px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.facet {position:relative;display:block;min-width:0}
+.facet select {width:100%;min-width:0;background:#e4ebe0;padding:7px 4px;text-overflow:ellipsis}
+.facet-short {display:none}
+@container (max-width:265px) {
+  .facet select {appearance:none;color:transparent}
+  .facet select :is(option,optgroup) {color:var(--desk-ink)}
+  .facet-short {display:block;pointer-events:none;position:absolute;top:50%;left:7px;transform:translateY(-50%);font-size:12px}
+  .facet::after {content:'';position:absolute;pointer-events:none;right:7px;top:calc(50% - 3px);width:4px;height:4px;border:solid #53685d;border-width:0 1px 1px 0;transform:rotate(45deg)}
+  .facet:has(option:checked:not([value=""])) .facet-short {font-weight:700;text-decoration:underline;text-underline-offset:3px}
+}
+.pane-handle {display:none}
+@media(min-width:941px) {
+  .reading-desk.resizable {grid-template-columns:var(--shelf-width,22%) 10px minmax(0,1fr) 10px var(--assistant-width,26%)}
+  .immersive .reading-desk.resizable {grid-template-columns:minmax(0,1fr) 10px var(--assistant-width,26%)}
+  .pane-handle {display:grid;place-items:center;position:relative;cursor:col-resize;touch-action:none;background:var(--desk-base)}
+  .pane-handle::before {content:'';position:absolute;inset:0 auto;width:1px;background:var(--desk-line)}
+  .pane-handle::after {content:'';width:3px;height:24px;border-radius:3px;background:#809886;position:relative}
+  .pane-handle:hover,.pane-handle:focus-visible {background:#d9e4d8}
+  .pane-handle:focus-visible {outline:2px solid #53705e;outline-offset:-2px}
+  .resizing {user-select:none;cursor:col-resize}
+  .immersive .handle-shelf {display:none}
+  .resizable .desk-reading {border-inline:0}
+}
 .search-group {margin-top:14px}
 .search-group h4 {font-size:12px;font-weight:600;margin:.3rem 0;color:var(--desk-muted)}
 .material-row {border-bottom:1px solid var(--desk-line);padding:8px 0}
