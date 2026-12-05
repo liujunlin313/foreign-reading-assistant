@@ -18,6 +18,7 @@
 .reader-content .markdown-body {line-height: inherit;}
 .reader-content {flex: 1; min-height: 0; overflow-anchor: none; overscroll-behavior: contain;}
 .reader-content p[data-block-no] {font-family: Georgia, "Times New Roman", serif; margin: 0 0 1.1em; overflow-wrap: anywhere;}
+.reader-content p.reading-aloud {border-inline-start: 3px solid #719a7b; padding-inline-start: .7em;}
 .reader button:focus-visible, .shelf button:focus-visible {outline: 2px solid #365a42; outline-offset: 2px;}
 @media(max-width:760px) {
   .reader-head {gap: 7px; padding: 10px 14px;}

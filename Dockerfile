@@ -6,6 +6,7 @@ COPY library/requirements.txt library/requirements.txt
 RUN --mount=type=cache,target=/root/.cache/pip sed '/^\.\.\//d' backend/requirements.txt library/requirements.txt > /tmp/runtime.txt && pip install -r /tmp/runtime.txt segno==1.6.6
 COPY packages/reading-metrics packages/reading-metrics
 RUN --mount=type=cache,target=/root/.cache/pip pip install ./packages/reading-metrics
+RUN apt-get update && apt-get install -y --no-install-recommends espeak-ng && rm -rf /var/lib/apt/lists/*
 COPY backend/app backend/app
 COPY backend/alembic backend/alembic
 COPY backend/alembic.ini backend/alembic.ini

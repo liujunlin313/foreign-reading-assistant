@@ -46,9 +46,9 @@ python deploy/doctor.py
 
 `status` 显示容器、长书数量、各刊源任务和本机 HTTP 状态。`doctor.py` 检查无线网卡地址上的 HTTP、HTTPS 证书、公共书架和书库接口。本机正常而手机超时，先核对两端 Wi-Fi 和二维码 IP，再检查热点的客户端隔离及 Windows 入站防火墙。如果需要添加入站规则，在管理员 PowerShell 运行 `.\deploy\reader.ps1 start -OpenFirewall`。规则只对所选网卡、本机地址、本地子网和两个网页端口生效。重新指定 IP 或端口后重新运行此命令。停止服务用 `.\deploy\reader.ps1 stop`，数据保存在命名卷里。
 
-## 迁移 501 本书和公共外刊
+## 迁移长书和公共外刊
 
-仓库包含可离线使用的初始公共外刊。现有 501 本长书从单独交接的备份恢复。传输工具使用 Python 3.11 或更新版本，仅依赖标准库。
+仓库包含可离线使用的初始公共外刊。完整长书库从单独交接的公共备份恢复。传输工具使用 Python 3.11 或更新版本，仅依赖标准库。
 
 ~~~powershell
 python deploy/transfer.py restore "C:\ReaderBackups\reader-library-20261114"

@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 from app.api.bookmarks import router as bookmarks_router
 from app.api.presence import router as presence_router
+from app.api.speech import router as speech_router
 from app.api.accounts import router as accounts_router
 from app.api.avatars import router as avatars_router
 from app.api.admin import router as admin_router
@@ -38,6 +39,7 @@ app = FastAPI(
 app.mount("/assets", StaticFiles(directory=Path(__file__).parent / "static" / "assets"), name="assets")
 app.include_router(bookmarks_router, prefix="/api/v1")
 app.include_router(presence_router, prefix="/api/v1")
+app.include_router(speech_router, prefix="/api/v1")
 app.include_router(accounts_router, prefix="/api/v1")
 app.include_router(avatars_router, prefix="/api/v1")
 app.include_router(admin_router)
