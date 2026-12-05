@@ -93,5 +93,18 @@
       else window.prompt('复制续读链接',link.href);
     }catch(error){if(error.name!=='AbortError')window.prompt('复制续读链接',link.href);}
   };
-  window.LinguaBookmarks={resolve,stage,uuid};
+  function sharedTarget() {
+    const params = new URLSearchParams(window.location.search);
+    const kind = params.get('kind'), id = params.get('id');
+    if (!['book', 'article'].includes(kind) || !id) return null;
+    const target = {kind, id};
+    for (const field of ['version_id', 'paragraph_id']) {
+      if (params.get(field)) target[field] = params.get(field);
+    }
+    for (const field of ['section', 'block_no']) {
+      if (params.has(field) && /^\d+$/.test(params.get(field))) target[field] = Number(params.get(field));
+    }
+    return target;
+  }
+  window.LinguaBookmarks={resolve,stage,uuid,sharedTarget};
 })();

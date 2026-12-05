@@ -225,11 +225,7 @@ function setColor(el){LinguaReader.setStyle({color:el.dataset.color})}
 <script>
 LinguaAccount.ready.then(user => {
   if(user)loadArticles();else document.getElementById('articles').textContent='登录后查看个人文章。';
-  const params=new URLSearchParams(location.search);
-  if(['book','article'].includes(params.get('kind')) && params.has('id')){
-    const target=Object.fromEntries(params);
-    for(const key of ['section','block_no']) if(params.has(key))target[key]=Number(params.get(key));
-    LinguaReader.open(target);
-  }
+  const target = LinguaBookmarks.sharedTarget();
+  if (target) LinguaReader.open(target);
 });
 </script></body></html>

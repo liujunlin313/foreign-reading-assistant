@@ -16,7 +16,7 @@
 
   async function welcome() {
     const user = await window.LinguaAccount.ready;
-    if (!user) return;
+    if (!user || window.LinguaBookmarks.sharedTarget()) return;
     const key = 'lingua.welcomed.' + user.id;
     if (sessionStorage.getItem(key)) return;
     const response = await fetch('/api/v1/reading/last-visit', {
