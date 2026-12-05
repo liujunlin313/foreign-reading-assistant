@@ -91,7 +91,7 @@
     event.preventDefault();if(!selection)return;
     const question=get('contextQuestion').value.trim();if(!question)return;
     const serial=generation;
-    const payload={kind:loc.kind,id:String(loc.id),version:loc.version_id,section:selection.section||0,
+    const payload={kind:loc.kind,id:String(loc.id),title:loc.title,version:loc.version_id,section:selection.section||0,
       block_no:selection.block_no,paragraph_id:selection.paragraph_id||null,start:selection.start,end:selection.end,question};
     output.textContent='正在结合原文解释…';get('contextSubmit').disabled=true;
     try{

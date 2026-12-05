@@ -1,0 +1,13 @@
+:root{color-scheme:light;font:16px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;color:#203e34;background:#f5f6ef}
+*{box-sizing:border-box}body{margin:0}main{max-width:1080px;margin:auto;padding:0 clamp(16px,4vw,54px) 24px}
+header,.heading,.tools{display:flex;align-items:center;justify-content:space-between;gap:12px}header{min-height:70px;border-bottom:1px solid #cbd4c9}
+.brand{font:25px Georgia,"Songti SC",serif}.brand i{font-size:17px;color:#617767}h1{font-size:clamp(26px,4vw,38px);line-height:1.2;margin:28px 0 20px}
+button,input{font:inherit;color:inherit}button{border:1px solid #b7c7bb;border-radius:7px;background:#fff;padding:6px 13px;cursor:pointer}
+button:focus-visible,input:focus-visible,summary:focus-visible,#viewport:focus-visible{outline:3px solid #417756;outline-offset:2px}
+button:disabled{opacity:.45;cursor:default}.primary{background:#264e3d;color:white;border-color:#264e3d;margin-top:10px}
+#login{max-width:410px;margin:9vh auto}form{display:grid;gap:8px}input{border:1px solid #b9c8bc;border-radius:7px;padding:10px;background:white;margin-bottom:8px}
+#live,.meta,#empty,#message{color:#52675a;font-size:.85rem}.tools{justify-content:flex-start;margin:0 0 12px}.tools button{font-size:.85rem}#viewport{background:white;border:1px solid #ced8ce;border-radius:10px;max-height:calc(100dvh - 235px);min-height:160px;overflow:auto;overscroll-behavior:contain}
+ol{list-style:none;margin:0;padding:0}li{padding:13px 18px;border-bottom:1px solid #e1e7df;overflow-wrap:anywhere}li:last-child{border:0}
+.meta{font-variant-numeric:tabular-nums;display:flex;flex-wrap:wrap;gap:4px 14px}.event{margin:5px 0 0}.event strong{margin-right:10px}.fact,details p{margin:5px 0;white-space:pre-wrap}summary{cursor:pointer;color:#255f48}#empty{padding:16px}
+@media(max-width:600px){header{min-height:52px}#viewport{max-height:calc(100dvh - 200px)}li{padding:11px 12px}.meta{gap:2px 8px}}
+[hidden]{display:none!important}

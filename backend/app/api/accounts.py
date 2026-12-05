@@ -85,6 +85,7 @@ def start_session(db, user_id, request, response, action="login"):
     db.add(LoginSession(user_id=user_id, digest=digest(token), expires_at=now + SESSION_SECONDS))
     record_login(db, user_id, request, action)
     db.commit()
+    request.state.visit_reader = db.get(User, user_id).username
     response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True, samesite="lax",
                         secure=settings.cookie_secure or request.url.scheme == "https", path="/")
     return {"user": public_user(db, user_id)}
@@ -95,7 +96,8 @@ def me(response: Response, db: Session = Depends(get_db)):
     response.headers["Cache-Control"] = "no-store"
     user_id = active_user.get()
     return {"user": public_user(db, user_id) if user_id else None,
-            "email_delivery_configured": bool(settings.smtp_host and settings.smtp_from)}
+            "email_delivery_configured": bool(settings.smtp_host and settings.smtp_from),
+            "monitoring_enabled": bool(settings.monitor_credential.get_secret_value())}
 
 
 @router.post("/register", status_code=201)

@@ -71,6 +71,14 @@ python deploy/transfer.py private-backup "C:\ReaderBackups\private.sqlite"
 
 恢复个人资料时，在**新环境、首次启动服务之前**操作。先运行 `.\deploy\reader.ps1 prepare`，再运行 `docker compose --env-file .reader-local/db.env build web` 和 `python deploy/transfer.py private-restore "C:\ReaderBackups\private.sqlite"`，最后运行 `.\deploy\reader.ps1 start`。已有学习库的环境会拒绝覆盖。可选的账号验证邮箱和 AI 配置放在本机 `.reader-local/app.env`，与 GitHub 的团队通知凭据分别保存。
 
+## 阅读活动监控
+
+在部署主机运行 `python deploy/configure_monitor.py` 设置独立的监控用户名和密码，然后按原方式运行 `.\run.ps1` 或 `.\deploy\reader.ps1 start`。电脑默认入口是 `http://127.0.0.1:8780/monitor/admin/activity`，同热点设备可用已信任的 HTTPS 站点地址加同一路径。更换凭据后重新启动会使旧监控会话失效。
+
+时间线显示访问者的阅读账号或「游客」、服务器收到的 IP 和设备类型。书名、版本、章节、段落、翻页与词卡释义来自阅读器实际显示的内容。可见阅读页切走、关闭或连续 90 秒无交互会结束一个阅读时段。时长按活动窗口估算。设备突然掉电时最后一个时段可能无法上报。共用热点或网络代理的访问者可能显示同一 IP。
+
+问答显示用户原问题、返回给用户的回答、请求耗时、模型调用耗时和供应商返回的输入/输出/总 token；缺少用量时显示「未返回」。本地推荐会显示零次模型调用。监控只向已登录的独立监控账号开放，读者界面提示这些记录会被保存。日志位于学习数据卷的 `reader-monitor.sqlite3`，默认保留 30 天，公共书库导出不含该文件。监控页默认打开最近 80 条，点击「查看更早记录」可以向前翻阅。
+
 ## 团队更新邮件
 
 每次推送 `main` 都运行测试。发布大版本时，在这次推送的最后一条提交说明中单独写上 `[major-release]`，才会向 `WHALE_MAIL_TO` 发送该次推送的团队摘要。日常功能和修复的发信任务自动跳过。邮件包含测试结果、提交链接和鲸鱼插画。

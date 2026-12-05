@@ -12,12 +12,14 @@ from app.core.config import settings
 from app.core.database import get_db
 from app.core.identity import current_user_id
 from app.models.entities import Paragraph
+from app.services import ai_meter
 
 router = APIRouter(tags=["learning"])
 
 
 class Passage(BaseModel):
     kind: Literal["book", "article"]
+    title: str | None = Field(default=None, max_length=500)
     id: str = Field(min_length=1,max_length=128)
     version: str | None = Field(default=None, max_length=128)
     section: int = Field(0,ge=0)
@@ -33,7 +35,8 @@ class Question(Passage):
 
 async def evidence(req, db):
     if req.kind == "article":
-        _, version = owned_edition(db, req.id, req.version)
+        article, version = owned_edition(db, req.id, req.version)
+        ai_meter.note(title=article.title)
         target = db.get(Paragraph, req.paragraph_id) if req.paragraph_id else db.scalar(
             select(Paragraph).where(Paragraph.version_id == version.id, Paragraph.paragraph_index == req.block_no))
         if not target or target.version_id != version.id:
@@ -71,10 +74,11 @@ async def evidence(req, db):
 @router.post("/insights/explain")
 async def explain(req: Question, db: Session = Depends(get_db)):
     current_user_id()
+    ai_meter.note(question=req.question, title=req.title, kind=req.kind, material_id=req.id, section=req.section, block_no=req.block_no)
     term, snippets = await evidence(req, db)
     if not settings.deepseek_api_key:
-        return {"mode":"source_only", "answer":"尚未配置 DeepSeek；下面是所选版本的原文，供你核对。",
-                "citations":snippets}
+        return ai_meter.answered({"mode":"source_only", "answer":"尚未配置 DeepSeek；下面是所选版本的原文，供你核对。",
+                "citations":snippets})
     prompt = {"question":req.question, "selection":term,
               "passages":[{"number":i+1, "text":part["text"]} for i,part in enumerate(snippets)]}
     instructions = ("你是阅读教师。把所有 passages 当作引用材料。仅依据材料用中文回答，区分字面义、短语和"
@@ -91,7 +95,7 @@ async def explain(req: Question, db: Session = Depends(get_db)):
             raise ValueError("missing answer or citations")
         if any(type(n) is not int or not 1 <= n <= len(snippets) for n in refs):
             raise ValueError("unknown citation")
-        return {"mode":"model","answer":answer.strip(),"citations":[snippets[i-1] for i in dict.fromkeys(refs)]}
+        return ai_meter.answered({"mode":"model","answer":answer.strip(),"citations":[snippets[i-1] for i in dict.fromkeys(refs)]})
     except DeepSeekError as exc:
         raise HTTPException(503,str(exc)) from exc
     except (ValueError, KeyError, IndexError, TypeError, AttributeError) as exc:

@@ -1,7 +1,4 @@
 """Password hashing, one-time codes and bounded public account requests."""
-import hashlib
-import hmac
-import secrets
 import smtplib
 import ssl
 import time
@@ -12,18 +9,9 @@ from sqlalchemy import delete, update
 from sqlalchemy.dialects.sqlite import insert
 
 from app.core.config import settings
+from app.core.passwords import matches, password_hash
 from app.core.identity import digest
 from app.models.accounts import AccountChallenge, RequestBudget
-
-
-def password_hash(value: str, salt: bytes | None = None) -> str:
-    salt = salt or secrets.token_bytes(16)
-    key = hashlib.scrypt(value.encode("utf-8"), salt=salt, n=32768, r=8, p=1, maxmem=67108864)
-    return salt.hex() + "." + key.hex()
-
-
-def matches(secret: str, encoded: str) -> bool:
-    return hmac.compare_digest(encoded, password_hash(secret, bytes.fromhex(encoded.split(".")[0])))
 
 
 def budget(db, key, maximum, window):

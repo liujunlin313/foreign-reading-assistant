@@ -42,6 +42,7 @@ services:
     command: ["sh","/opt/reader/deploy/serve.sh"]
     environment:
       DATABASE_URL: sqlite:////opt/reader/backend/data/linguaflow.db
+      MONITOR_CREDENTIAL: ${MONITOR_CREDENTIAL:-}
       LIBRARY_BASE_URL: http://library:8765
       SMTP_HOST: ${APP_SMTP_HOST:-}
       SMTP_FROM: ${APP_SMTP_FROM:-}

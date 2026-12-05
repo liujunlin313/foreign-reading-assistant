@@ -1,6 +1,7 @@
 """DeepSeek OpenAI-compatible chat-completions adapter."""
 import httpx
 from app.core.config import settings
+from app.services.ai_meter import model_call
 
 class DeepSeekError(RuntimeError):
     def __init__(self, message: str, *, retryable: bool = False, status_code: int | None = None):
@@ -15,6 +16,12 @@ class DeepSeekClient:
 
     async def chat(self, messages: list[dict], tools: list[dict] | None = None) -> dict:
         if not self.api_key: raise DeepSeekError('DEEPSEEK_API_KEY 未配置')
+        with model_call(self.model) as report:
+            data = await self._complete(messages, tools)
+            report["usage"] = data.get("usage")
+            return data
+
+    async def _complete(self, messages, tools):
         payload = {'model': self.model, 'messages': messages, 'stream': False}
         if tools:
             payload.update({'tools': tools, 'tool_choice': 'auto'})

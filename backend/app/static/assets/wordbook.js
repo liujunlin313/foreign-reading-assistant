@@ -163,6 +163,11 @@
       credit.append(' · ',link);
     }
     networkLookup.hidden=Boolean(entry.definition || entry.acronym)||!navigator.onLine;
+    const meaning = [gloss.textContent, fullForm.textContent, english.textContent].filter(Boolean).join('\n');
+    if (active.loggedMeaning !== meaning) {
+      active.loggedMeaning = meaning;
+      window.LinguaVisits?.word(active, meaning);
+    }
   }
   function resetDetails(){
     for(const node of [english,fullForm,initials,choiceLabel])node.hidden=true;

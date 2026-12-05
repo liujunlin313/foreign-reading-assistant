@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     library_base_url: str = "http://127.0.0.1:8765"
     default_user_id: str = "local-user"
     cookie_secure: bool = False
+    monitor_credential: SecretStr = SecretStr("")
+    monitor_database: str = "./data/reader-monitor.sqlite3"
     avatar_minio_endpoint: str = ""
     avatar_minio_user: str = ""
     avatar_minio_password: SecretStr = SecretStr("")

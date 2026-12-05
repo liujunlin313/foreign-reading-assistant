@@ -146,7 +146,7 @@
     byId('saveWordBtn').style.display = '';
   }
 
-  function display(state, rows, target) {
+  function display(state, rows, target, movement='open') {
     reading = state;
     focusButton.hidden = false;
     const language=state.language || 'en';
@@ -175,10 +175,10 @@
         saveTimer = setTimeout(saveToServer, 700);
       }
     };
-    document.dispatchEvent(new CustomEvent('reader:opened', {detail:location()}));
+    document.dispatchEvent(new CustomEvent('reader:opened', {detail:{...location(), movement}}));
   }
 
-  async function readPage(toc, section, block, serial) {
+  async function readPage(toc, section, block, serial, movement='open') {
     const entry = toc.sections.find(s => s.section_no === section) || toc.sections[0];
     if (!entry) throw Error('本书没有可读章节');
     const anchor = Math.max(0, Math.min(entry.block_count - 1, Number(block) || 0));
@@ -207,7 +207,7 @@
     byId('nextPage').disabled = data.next_offset == null && chapterIndex === toc.sections.length - 1;
     const state = {kind:'book', id:toc.book.id, title:toc.book.title, language:toc.book.language||'en', version_id:toc.version_id,
       toc, chapterIndex, section:entry.section_no, offset, nextOffset:data.next_offset};
-    display(state, data.blocks.map(b => ({index:b.block_no,text:b.body})), {block_no:anchor});
+    display(state, data.blocks.map(b => ({index:b.block_no,text:b.body})), {block_no:anchor}, movement);
     byId('progressLabel').textContent = '本节第 ' + (offset + 1) + '–' + (offset + data.blocks.length) + ' 段 / ' + entry.block_count + ' 段';
   }
 
@@ -288,7 +288,7 @@
   async function navigate(section, block) {
     if (reading?.kind !== 'book') return;
     const serial = ++requestId;
-    try { await readPage(reading.toc, section, block, serial); }
+    try { await readPage(reading.toc, section, block, serial, section === reading.section ? 'page' : 'chapter'); }
     catch (err) {
       if (serial === requestId) {
         byId('readerStatus').textContent = '翻页失败：' + err.message;

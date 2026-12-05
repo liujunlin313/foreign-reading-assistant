@@ -171,7 +171,7 @@ async function sendMessage(selection) {
       && picked.version_id === loc.version_id ? picked : loc;
     addUser(question); input.value = '';
     position = LinguaChat.trackPosition(element('chatlog'));
-    const passage = point && {kind:point.kind,id:String(point.id),version:point.version_id,section:point.section,
+    const passage = point && {kind:point.kind,id:String(point.id),title:loc.title,version:point.version_id,section:point.section,
       block_no:point.block_no,paragraph_id:point.paragraph_id,start:point.start,end:point.end};
     const result = await request(API+'/assistant/ask', {
       method:'POST', headers:{'Content-Type':'application/json'}, signal:controller.signal,

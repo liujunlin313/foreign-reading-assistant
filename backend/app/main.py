@@ -6,6 +6,8 @@ from app.api.speech import router as speech_router
 from app.api.accounts import router as accounts_router
 from app.api.avatars import router as avatars_router
 from app.api.admin import router as admin_router
+from app.api.monitor import router as monitor_router, reader_events
+from app.services import visit_log
 from app.core.identity import bind_identity
 from fastapi.staticfiles import StaticFiles
 from app.api.insights import recommendations_router, router as insights_router
@@ -27,6 +29,8 @@ from app.api.agent_routes import router as agent_router
 @asynccontextmanager
 async def lifespan(app):
     init_db()
+    if settings.monitor_credential.get_secret_value():
+        visit_log.initialize()
     yield
 
 app = FastAPI(
@@ -34,7 +38,7 @@ app = FastAPI(
     version="1.1.0",
     description="知阅 LinguaFlow — 多语种外刊阅读与学习助手",
     lifespan=lifespan,
-    dependencies=[Depends(bind_identity)],
+    dependencies=[Depends(bind_identity), Depends(visit_log.observe, scope="function")],
 )
 app.mount("/assets", StaticFiles(directory=Path(__file__).parent / "static" / "assets"), name="assets")
 app.include_router(bookmarks_router, prefix="/api/v1")
@@ -43,6 +47,8 @@ app.include_router(speech_router, prefix="/api/v1")
 app.include_router(accounts_router, prefix="/api/v1")
 app.include_router(avatars_router, prefix="/api/v1")
 app.include_router(admin_router)
+app.include_router(monitor_router)
+app.include_router(reader_events)
 app.include_router(insights_router, prefix="/api/v1")
 app.include_router(recommendations_router, prefix="/api/v1")
 app.include_router(context_ai_router, prefix="/api/v1")

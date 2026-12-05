@@ -31,6 +31,7 @@ if ($BackgroundSession -eq [Guid]::Empty) {
     }
     if ($result -notmatch '^https?://[\d.]+:\d+$') { throw $result }
     Write-Host "Reader: $result"
+    Write-Host "Activity monitor: http://127.0.0.1:$HttpPort/monitor/admin/activity"
     Write-Host "Phone QR: $(Join-Path $state 'join.html')"
     return
 }

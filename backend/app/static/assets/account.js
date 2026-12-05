@@ -19,6 +19,7 @@
   const captions = {username:'用户名',password:'密码',claim_code:'原电脑生成的书库认领码',email:'邮箱',code:'邮件中的 8 位验证码',new_password:'新密码'};
   let user = null, mode = 'login', email = '', smtp = false;
   let portraitVersion = 0;
+  let monitored = localStorage.getItem('lingua.monitored') === '1';
   function applyAvatar(avatar) {
     if (!user) return;
     portraitVersion++;
@@ -151,6 +152,8 @@
         throw Error('无法核实账号');
       }
       const me=await response.json();user=me.user;smtp=me.email_delivery_configured;
+      monitored = Boolean(me.monitoring_enabled);
+      localStorage.setItem('lingua.monitored', monitored ? '1' : '0');
       verified=true;
       if(last&&last!==user?.id)await clearAccount(last);
       if(user){sessionStorage.setItem('lingua.session',JSON.stringify(user));
@@ -169,6 +172,6 @@
     return user;
   }
   const ready=boot();
-  window.LinguaAccount={get user(){return user;},ready,show,key:storageKey,read,save};
+  window.LinguaAccount={get user(){return user;},get monitored(){return monitored;},ready,show,key:storageKey,read,save};
   window.addEventListener('storage',event=>{if(event.key==='lingua.actor'&&(event.newValue||'')!==(user?.id||''))location.reload();});
 })();

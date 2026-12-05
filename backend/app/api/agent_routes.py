@@ -15,6 +15,7 @@ from app.agent.orchestrator import AgentOrchestrator
 from app.agent.service_stubs import build_services
 from app.api.context_ai import Passage, Question, explain
 from app.services.practice_recommendation import recommend_article, requested_band
+from app.services import ai_meter
 
 router=APIRouter()
 CHAT_DEADLINE = 45
@@ -27,9 +28,13 @@ class AssistantQuestion(BaseModel):
 
 @router.post("/assistant/ask")
 async def ask(payload: AssistantQuestion, db: Session = Depends(get_db)):
+    ai_meter.note(question=payload.message)
+    if payload.passage:
+        ai_meter.note(title=payload.passage.title, kind=payload.passage.kind, material_id=payload.passage.id,
+                      section=payload.passage.section, block_no=payload.passage.block_no)
     target = requested_band(payload.message)
     if target is not None:
-        return recommend_article(db, current_user_id(), target)
+        return ai_meter.answered(recommend_article(db, current_user_id(), target))
     if payload.passage:
         question = Question(**payload.passage.model_dump(), question=payload.message)
         try:
@@ -37,7 +42,7 @@ async def ask(payload: AssistantQuestion, db: Session = Depends(get_db)):
         except TimeoutError as exc:
             raise HTTPException(504, "本次讲解超时，可以重新发送问题。") from exc
     task = await create_task(AgentTaskCreate(message=payload.message), db)
-    return {"mode": "agent", "status": task.status, "answer": task.message}
+    return ai_meter.answered({"mode": "agent", "status": task.status, "answer": task.message})
 def _ensure_user(db):
     user=db.get(User,current_user_id())
     if not user:
@@ -63,13 +68,16 @@ def _single_message(db, task, answer):
 
 @router.post('/agent/tasks',response_model=AgentTaskAccepted,status_code=202)
 async def create_task(payload:AgentTaskCreate,db:Session=Depends(get_db)):
+    ai_meter.note(question=payload.message)
     _ensure_user(db)
     if not settings.deepseek_api_key: raise HTTPException(503,'DeepSeek API 未配置，请在 backend/.env 设置 DEEPSEEK_API_KEY')
     task=AgentTask(user_id=current_user_id(),user_input=payload.message,status='planning'); db.add(task); db.commit(); db.refresh(task)
     try:
         result=await asyncio.wait_for(_orchestrator(db,task).run(payload.message,payload.context), CHAT_DEADLINE)
         db.refresh(task)
-        return AgentTaskAccepted(task_id=task.id,status=result['status'],message=_single_message(db,task,result.get('answer','任务已接收')))
+        message = _single_message(db,task,result.get('answer','任务已接收'))
+        ai_meter.note(mode="agent", answer=message)
+        return AgentTaskAccepted(task_id=task.id,status=result['status'],message=message)
     except TimeoutError as exc:
         task.status='failed'; task.error_message='本次回答超时，可以重新发送问题。'; db.commit()
         raise HTTPException(504, task.error_message) from exc

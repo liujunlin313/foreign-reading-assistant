@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>阅读活动 · 知阅监控</title><link rel="stylesheet" href="/assets/monitor.css"><script defer src="/assets/monitor.js"></script></head>
+<body><main>
+<header><span class="brand">知阅 <i>LinguaFlow</i></span><button id="logout" hidden>退出监控</button></header>
+<section id="login" hidden><h1>监控台登录</h1><form id="credentials">
+<label for="username">监控用户名</label><input id="username" autocomplete="username" required maxlength="80">
+<label for="password">密码</label><input id="password" type="password" autocomplete="current-password" required maxlength="128">
+<button class="primary">登录监控台</button></form></section>
+<section id="journal" hidden><div class="heading"><h1>阅读活动</h1><span id="live"></span></div>
+<div class="tools"><button id="earlier">查看更早记录</button><button id="latest">回到最新</button></div>
+<div id="viewport" tabindex="0" aria-label="活动时间线"><ol id="feed"></ol><p id="empty" hidden>还没有访问记录。等读者打开工作台，第一条记录会出现在这里。</p></div></section>
+<p id="message" role="status"></p>
+</main></body></html>

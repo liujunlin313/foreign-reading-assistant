@@ -62,6 +62,7 @@ function Show-Links {
     $plain = "http://$($addr):$($opts.HTTP_PORT)"
     $secure = "https://$($addr):$($opts.HTTPS_PORT)"
     Write-Host "Online reading: $plain"
+    Write-Host "Activity monitor on this PC: http://127.0.0.1:$($opts.HTTP_PORT)/monitor/admin/activity"
     Write-Host "Offline-capable HTTPS (trust the exported CA first): $secure"
     $page = Compose exec -T web python /opt/reader/deploy/join.py $plain $secure
     Write-Utf8 (Join-Path $state 'join.html') ($page -join [Environment]::NewLine)
