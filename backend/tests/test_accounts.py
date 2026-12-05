@@ -20,6 +20,17 @@ def signup(client, name, **extra):
     return client.post("/api/v1/auth/register", json={"username": name, "password": "private-password1", **extra})
 
 
+def test_guest_can_look_up_public_reading_without_personal_learning_access(account_app):
+    selection = {"language": "en", "text": "PLOS Biology", "start": 0, "end": 4}
+    with TestClient(account_app) as guest:
+        lookup = guest.post("/api/v1/dictionary/selection", json=selection)
+        assert lookup.status_code == 200
+        assert any(row.get("full_form") == "Public Library of Science" for row in lookup.json()["options"])
+        assert guest.post("/api/v1/dictionary/selection/bilingual", json={**selection, "lemma":"plos"}).status_code == 401
+        assert guest.get("/api/v1/vocabulary").status_code == 401
+        assert guest.get("/api/v1/learning/calendar?month=2026-12").status_code == 401
+
+
 def test_hotspot_sessions_are_host_scoped_and_https_writes_are_same_origin(account_app):
     site = "https://192.168.17.2:8443"
     credentials = {"username": "hotspot-reader", "password": "private-password1"}

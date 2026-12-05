@@ -44,7 +44,8 @@ async def bind_identity(request: Request, db: Session = Depends(get_db)):
         raise HTTPException(409, "此标签页的登录身份已更改，请刷新")
     public_read = request.method in {"GET", "HEAD"} and (path == "/api/v1/catalog" or path.startswith("/api/v1/catalog/")
                   or re.fullmatch(r"/api/v1/articles/[^/]+/(?:content|translations)", path))
-    public = (public_read or path.startswith("/api/v1/auth/") or path.startswith("/api/v1/library/")
+    local_lookup = request.method == "POST" and path == "/api/v1/dictionary/selection"
+    public = (public_read or local_lookup or path.startswith("/api/v1/auth/") or path.startswith("/api/v1/library/")
               or path in {"/api/v1/editions/languages", "/api/v1/editions/search", "/api/v1/system/health", "/api/v1/system/ai-health", "/api/v1/dictionary",
                           "/api/v1/periodicals/search", "/api/v1/system/presence"})
     if path.startswith("/api/v1/") and not public and not user:

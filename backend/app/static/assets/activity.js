@@ -98,6 +98,7 @@
   window.addEventListener("online",flush);
   setInterval(() => { checkpoint(); void flush(); },10000);
   const complete = btn("标记读完", () => {
+    if (!LinguaAccount.user) { LinguaAccount.show(); return; }
     checkpoint(true); void flush(); complete.textContent="今日已读完";
   });
   complete.hidden=true;
@@ -117,6 +118,7 @@
   document.body.append(dialog);
   dialog.addEventListener("close",wake);
   const launcher=btn("学习日历", async () => {
+    if (!LinguaAccount.user) { LinguaAccount.show(); return; }
     pause(); dialog.showModal(); await flush(); await render();
   });
   document.querySelector(".topbar").append(launcher);

@@ -61,6 +61,7 @@
   const save = action("加入生词本", async () => {
     const word = active;
     if (!word) return;
+    if (!LinguaAccount.user) { LinguaAccount.show(); return; }
     save.disabled = true;
     try {
       try {
@@ -79,6 +80,7 @@
   const other = element("div");
   const frequency = action("查看词频与上下文", async () => {
     if (!active) return;
+    if (!LinguaAccount.user) { LinguaAccount.show(); return; }
     const word = active;
     const params = new URLSearchParams({kind:word.kind, id:word.id, version:word.version_id, term:word.lemma||word.term, match:word.lemma?"lemma":"literal", limit:10});
     try {
@@ -176,6 +178,7 @@
     return row.kind==='acronym'?1:0;
   }
   async function supplement(word, row, result){
+    if (!LinguaAccount.user) return;
     if(!result?.can_supplement || (row.gloss_zh && row.detail_en) || (row.acronym && !row.full_form))return;
     const controller = new AbortController();
     supplementRequest = controller;
@@ -280,7 +283,10 @@
   const list = element("div", "", "study-list");
   dialog.append(toolbar, list);
   document.body.append(dialog);
-  const launcher = action("生词本", () => { dialog.showModal(); refresh(); });
+  const launcher = action("生词本", () => {
+    if (!LinguaAccount.user) { LinguaAccount.show(); return; }
+    dialog.showModal(); refresh();
+  });
   document.querySelector(".topbar").append(launcher);
 
   async function jump(loc, term) {
