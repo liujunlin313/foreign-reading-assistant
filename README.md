@@ -1,59 +1,53 @@
-# 外刊阅读助手
+# 知阅 LinguaFlow · 外刊学习助手
 
-手机热点共享、Docker 部署、公共书库迁移和团队邮件请看[部署与真机使用说明](docs/HOTSPOT.md)。
+知阅把找书、读原文、查词和复习连成一条路径。桌面可以并排看书架、正文和知阅助手，手机使用同一套账号和阅读位置。公共外刊和长书按版本引用，每条生词记录都能关联到收藏时的原文。
 
-书库负责找到一本书、保存原件，并按版本和段落提供正文。学习后端将选定的阅读材料存成文章，支持生词、笔记、阅读进度和 AI 辅助学习。
+## 在 Windows 上运行
 
-| 目录 | 负责的功能 | 本机入口 |
-| --- | --- | --- |
-| [library/](library/README.md) | Gutenberg 采集、PostgreSQL 书库、章节与段落分页 | PowerShell 命令行或 `http://127.0.0.1:8765` |
-| [backend/](backend/README.md) | FastAPI 学习服务、SQLite 文章库与段落索引 | 阅读工作台 `http://127.0.0.1:8000/`，接口文档 `/docs` |
-| [demo/](demo/) | 四篇可离线导入的英文教学文章 | 从学习后端运行 `python -m scripts.seed_demo_articles` |
-| [docs/](docs/) | 接口设计、演示讲稿、实现与交付报告 | [课堂演示](docs/DEMO_SCRIPT.md) |
+需要 PowerShell、使用 Linux 容器的 Docker Desktop，以及能够下载镜像和依赖的首次构建环境。从本仓库根目录运行：
 
-## 浏览器验收
+~~~powershell
+.\run.ps1
+~~~
 
-两个服务默认使用本机端口 8765 和 8000。在书库已配置的电脑上，从仓库根目录在两个 PowerShell 窗口分别运行以下命令，然后打开 http://127.0.0.1:8000/ 。
+脚本会准备数据库和公共外刊、启动服务并打开浏览器。桌面模式下，最后一个阅读页面关闭并经过空闲宽限期后，服务会自动停止。仅在本机使用时可运行 `.\run.ps1 -LocalOnly`。手机和电脑演示时建议使用常驻模式：
 
-```powershell
-# 窗口一（本地 PostgreSQL 集群）
-.\library\start-db.ps1
-.\library\reader.ps1 serve
-```
+~~~powershell
+.\deploy\reader.ps1 start
+~~~
 
-```powershell
-# 窗口二
-.\backend\scripts\windows_run.ps1
-```
+电脑打开 <http://127.0.0.1:8780/>。手机连入同一 Wi-Fi 或热点，使用启动时生成的 `.reader-local/join.html` 扫码。手机登录与断网刷新使用受信任的 HTTPS。演示结束执行 `.\deploy\reader.ps1 stop`，再次启动可继续读取已保存的数据。故障诊断、证书和公共资料包迁移见[部署说明](docs/HOTSPOT.md)。
 
-- 在书架中找 `War and Peace`，选择章节、调整字号和行距；关闭后重新打开可回到保存的段落。
-- 在找外刊中搜索 `solar energy`，可以从 Europe PMC 收录的 PLOS ONE 文章中获取全文。重复获取同一版本会保留同一文章。查找外刊和获取较罕见词的词典释义需要互联网。
-- 在原文中选中一个单词，查看释义、词频及上下文。收藏后可在生词本更改掌握度、删除或跳回这次出现的位置。
-- 在学习日历查看当天读过的材料并继续阅读。书架支持按 1–5 级难度筛选。文章按当前版本评分，长书从全书不同位置取样，使用句长和长词比例估算；字数样本不足时显示未评级。
+## 一次完整的使用流程
 
-## 第一次运行
+1. 注册或登录。从左侧按书名、作者、语种、主题或难度找材料。已有书库可搜索「红与黑」。本地无匹配时，应用会尝试其他在线来源。新安装已带 57 篇公共外刊，覆盖 11 种语种；长书需另行采集或恢复公共书库备份。
+2. 打开正文，调整字号和行距，或进入沉浸阅读。在书库已准备好的设备上，长书按章、按段分页读取。英语材料的四级、六级、专四、专八等标签是阅读难度估计。
+3. 在正文中划词或选短语，先读简短中文释义，再查看英文解释和原文上下文。不同语种及词条的离线覆盖范围有差异。登录后可将选词加入生词本、更改掌握度、删除或跳回选词位置。
+4. 在知阅助手结合原文提问，点回答中的证据回到原文。使用 AI 时在本机的 `.reader-local/deepseek-api-key.txt` 第一行填写自己的 DeepSeek API Key，再重新启动。离线词典和已导入材料可独立工作。
+5. 在学习日历查看当天读过的材料，或从「今日复习」打开到期卡片。用同一账号在另一台设备打开分享的阅读位置，可以回到同一版正文的同一段。
 
-在仓库根目录打开 PowerShell。只体验学习功能时，按[学习后端说明](backend/README.md)建立 Python 环境、导入示例并启动服务即可。普通文章导入与阅读可离线使用，调用 DeepSeek 时才需要在 `backend/.env` 配置密钥。
+## 技术栈与数据
 
-需要查书时，另外按[书库安装说明](library/README.md)配置 PostgreSQL，在 `library` 下运行 `.\reader.ps1 init`。原开发机的书库曾有 501 本；新克隆只包含代码、建表脚本和教学示例。可以恢复单独交接的数据库备份、原文与目录快照，也可以运行 `.\reader.ps1 get 2600` 获取单本，或用 `.\reader.ps1 seed --limit 500` 从来源重新采集。
+| 组件 | 职责 |
+| --- | --- |
+| [书库与命令行](library/README.md) | Python、PostgreSQL 和本地文件保存书目、版本、章节、正文块与下载原件。Docker 部署通过站点网关提供阅读接口。 |
+| [学习后端](backend/README.md) | FastAPI、SQLAlchemy、SQLite、Alembic 处理公共文章、账号与个人学习数据。MinIO 可存储自定义头像。 |
+| [阅读界面](backend/app/static/) | HTML、CSS、JavaScript、Service Worker 实现响应式阅读、选区和已保存内容的离线重开。 |
+| [共享语言处理](packages/reading-metrics/) | 离线词典、词形、词频及难度估算。 |
+| [部署](docs/HOTSPOT.md) | Docker Compose 编排，Caddy 同源代理 HTTP/HTTPS，局域网分享页提供二维码。 |
 
-## 注册、跨端续读与移动阅读
+开发文档见[技术设计与复核方法](docs/TECHNICAL_HANDOFF.md)。准备演示时可使用[操作脚本](docs/DEMO_SCRIPT.md)。
 
-打开本机 http://127.0.0.1:8000 注册。同一账号在不同浏览器共享书架、段落书签、生词和复习记录。旧学习库的管理员可以在原机用一次性认领码把原资料交给指定账号。邮箱验证码用于绑定和找回密码，发信账户在学习后端配置。[账号与 SMTP 配置](backend/README.md)
+## 第三方资源与许可证
 
-同一 Wi-Fi 下联调时，在项目根目录运行 `.\backend\scripts\windows_run.ps1 -BindAddress 0.0.0.0`，在手机浏览器打开电脑局域网 IP 的 8000 端口。书库服务继续监听本机回环地址。正式使用和手机离线刷新需要 HTTPS，同站点代理到学习后端，并设置 `COOKIE_SECURE=true`。在阅读页先下载要离线阅读的章节或文章。
+- 书库使用 Project Gutenberg 目录及电子书，保留原件和来源链接。再分发时按每本书的版权声明和适用地区核对。[Project Gutenberg 使用条款](https://www.gutenberg.org/policy/permission.html)
+- 外刊支持 Debian News、Global Voices，以及经 Europe PMC 发现的 PLOS 和 eLife 文章。公共归档校验来源、作者与许可。Debian 种子保留 MIT (Expat) 声明。开放论文按出版记录显示 CC BY 或 CC0，Global Voices 文章按原文署名和许可处理。[公共书架的数据与许可说明](docs/public-catalog.md)
+- 随仓分发的离线词典索引来自 Princeton WordNet、Chinese Open Wordnet、Japanese Wordnet，原许可与引用随数据提供。英语练习词频由本地书库统计。[词典许可与来源](packages/reading-metrics/reader_lexicon/licenses/README.md) · [词频生成方法](packages/reading-metrics/reader_lexicon/licenses/English-frequency.md)
+- FastAPI、SQLAlchemy 采用 MIT，PostgreSQL 使用 PostgreSQL License，SQLite 属于公有领域，Caddy 使用 Apache-2.0，可选 MinIO 服务使用 AGPL-3.0。Python 依赖及其版本列于[学习后端依赖](backend/requirements.txt)和[书库依赖](library/requirements.txt)。通用搜索套件迁入的段落拆分逻辑位于[书库解析器](library/vendor/searchkit_parsers.py)。
 
-登录后在“按主题找外刊”选择语种和刊源，可留空主题浏览，再保存正文。打开“适合我的文章”查看个人库近期 24 篇中的候选和排序理由。精读页可从关键词及 AI 引用跳回具体版本和段落。有至少三个重合生词时显示个人难度估计，否则按材料基础难度排序。启用上下文问答时在后端配置 `DEEPSEEK_API_KEY`。
+## AI 工具使用声明
 
-### 可选刊源和语种
-
-| 刊源 | 原文语种 | 在线发现方式 |
-| --- | --- | --- |
-| Debian News | 英、德、西、法、意、荷、葡、希腊、瑞典、捷克、韩 | 官方翻译目录发现编号，再读取对应语种的公告。关键词搜索覆盖该语种最近 12 则。 |
-| Global Voices | 英、西、法、葡、意、德、荷、俄、希腊、阿拉伯、繁体中文、日、印地、孟加拉 | 按所选语言站点检索文章，保留原文链接和署名。 |
-| PLOS ONE、PLOS Biology、PLOS Climate | 英 | 经 Europe PMC 按期刊检索，读取开放全文。 |
-
-各语言版独立更新。同一公告可有多个译本，具体发布时间和可下载范围以该语言的出版记录为准。
+开发过程中使用 OpenAI Codex 辅助检查既有代码、实现功能、编写和运行回归测试、复现浏览器问题及整理技术文档。团队提出阅读流程、数据分工和界面修改要求，根据实际界面和运行结果反馈调整。应用运行时另行调用 DeepSeek，对用户选择的原文片段进行解释，并将回答引用映射到服务端提供的正文版本和段落。接入密钥由运行者本机保管。
 
 ## 从书库节选一页到学习工作台
 

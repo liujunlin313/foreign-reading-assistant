@@ -1,6 +1,6 @@
 # 附件 02：前后端 OpenAPI 契约
 
-启动 FastAPI 后访问 `/docs` 或 `/openapi.json`，以运行时 OpenAPI 为最终契约。
+启动 FastAPI 后访问 `/docs` 或 `/openapi.json` 查看接口定义。本文还收录了早期设计，例如知识笔记和独立学习看板。对应的预留路由目前返回 HTTP 501。验收当前阅读、查词、复习和日历流程时使用[技术设计与复核方法](TECHNICAL_HANDOFF.md)。
 
 ## 统一约定
 - Base path：`/api/v1`
