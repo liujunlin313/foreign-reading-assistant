@@ -5,7 +5,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 from app.models.base import Base
-from app.models import entities  # noqa
+from app.models import accounts, bookmarks, entities, shelf  # register tables before creating the test database
 
 @pytest.fixture
 def db():

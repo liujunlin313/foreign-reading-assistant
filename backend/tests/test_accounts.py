@@ -120,9 +120,16 @@ def test_shared_anchors_replay_and_different_devices_conflict(account_app):
         assert b.post("/api/v1/auth/login", json={"username":"reader1","password":"private-password1"}).is_success
         initial = {"base_revision":0,"location":base,"event_id":str(uuid4())}
         assert a.put(endpoint,json=initial).json()["revision"] == 1
+        same_place = {**initial, "event_id":str(uuid4())}
+        assert b.put(endpoint,json=same_place).json() == a.get(endpoint).json()
+        assert b.get(endpoint).json()["revision"] == 1
         assert b.get(endpoint).json()["location"]["block_no"] == 4
         second = {"base_revision":1,"location":{**base,"block_no":8},"event_id":str(uuid4())}
         assert b.put(endpoint,json=second).json()["revision"] == 2
+        # Replaying an acknowledged duplicate cannot move the reader backwards.
+        assert b.put(endpoint,json=same_place).json()["location"]["block_no"] == 8
+        different_edition = {**second,"event_id":str(uuid4()),"location":{**second["location"],"version_id":"edition2"}}
+        assert a.put(endpoint,json=different_edition).status_code == 409
         assert a.put(endpoint,json=initial).json()["location"]["block_no"] == 8
         stale = a.put(endpoint,json={**initial,"event_id":str(uuid4())})
         assert stale.status_code == 409 and stale.json()["detail"]["revision"] == 2

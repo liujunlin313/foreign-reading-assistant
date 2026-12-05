@@ -76,13 +76,22 @@ def save_bookmark(kind: Kind, material_id: str, payload: BookmarkUpdate, db: Ses
         saved = db.execute(update(Bookmark).where(Bookmark.user_id == user_id, Bookmark.kind == kind,
                            Bookmark.material_id == material_id, Bookmark.revision == payload.base_revision)
                            .values(revision=Bookmark.revision + 1, location=value))
+    revision = payload.base_revision + 1
     if not saved.rowcount:
-        db.rollback()
-        raise HTTPException(409, bookmark(kind, material_id, db))
+        current = bookmark(kind, material_id, db)
+        anchor = current["location"] or {}
+        same_place = all(anchor.get(key) == value[key]
+                         for key in ("version_id", "section", "block_no", "paragraph_id"))
+        if current["revision"] <= payload.base_revision or not same_place:
+            db.rollback()
+            raise HTTPException(409, current)
+        # Another device already saved this position. Acknowledge this event
+        # without creating a new revision or asking the reader to choose.
+        revision, value = current["revision"], anchor
     now = time.time_ns() // 1_000_000
     recorded = min(payload.read_at_ms or now, now)
     recent = insert(LastRead).values(user_id=user_id, read_at_ms=recorded, location=value)
     db.execute(recent.on_conflict_do_update(index_elements=["user_id"],
                set_={"read_at_ms": recorded, "location": value}, where=LastRead.read_at_ms <= recorded))
     db.commit()
-    return {"revision": payload.base_revision + 1, "location": value}
+    return {"revision": revision, "location": value}
