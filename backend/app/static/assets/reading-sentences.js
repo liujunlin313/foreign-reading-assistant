@@ -7,7 +7,9 @@
   const terminals = /[.!?。！？؟।…]+["'’”»)\]」』】]*(?:\s+|$)|[。！？؟।]+[”’」』】]*/gu;
   const titles = /\b(?:Dr|Mr|Mrs|Ms|Prof|Rev|Hon|Gov|Sen|Rep|Capt|Lt|Col|Gen|St|Mt)\.$/iu;
   const numbered = /\b(?:Fig|Figs|Eq|Eqs|No|Nos|Vol|Ch|Sec|pp?)\.$/iu;
-  const acronym = /(?:\b[A-Za-z]\.){2,}$|\b(?:Ph\.D|Jr|Sr|Inc|Ltd|Corp|etc)\.$/iu;
+  const dotted = /(?:\b[A-Za-z]\.){2,}$/u;
+  const place = /\b(?:U\.S(?:\.A)?|U\.K|D\.C)\.$/iu;
+  const institution = /^(?:Air|Armed|Army|Coast|Congress|Constitution|Court|Department|Embassy|Federal|Food|Government|House|Marine|National|Navy|Open|Postal|President|Secret|Senate|State|Supreme|Treasury)\b/u;
   const sentenceStarter = /^(?:I|He|She|It|We|They|You|The|This|That|These|Those|A|An|But|However|Next|Then|After|Before|When|What|Why|How|In|On|At|My|Our|Their|His|Her|There)\b/u;
   const attribution = /^(?:(?:he|she|they|we|I|[\p{Lu}][\p{L}'’-]*(?:\s+[\p{Lu}][\p{L}'’-]*)?)\s+(?:said|asked|replied|added|cried|whispered|shouted|answered|continued|wrote|thought|called|murmured)|(?:said|asked|replied|whispered)\s+[\p{L}])/u;
 
@@ -34,8 +36,11 @@
     if (!english) return false;
     if (/[.!?…]['"’”»]$/u.test(left)) return attribution.test(right);
     if (titles.test(left) || /\b(?:e\.g|i\.e)\.$/iu.test(left)) return true;
-    if (numbered.test(left) && /^[([]?\d/u.test(right)) return true;
-    if (acronym.test(left)) return !sentenceStarter.test(right) && /^[\p{L}\d]/u.test(right);
+    if (numbered.test(left) && /^[([]?(?:[A-Z]\.?)?\d/u.test(right)) return true;
+    if (place.test(left)) return /^\p{Ll}/u.test(right) || institution.test(right);
+    if (/\b[ap]\.m\.$/iu.test(left)) return /^(?:\p{Ll}|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday|[A-Z]{2,5}\b)/u.test(right);
+    if (/\b(?:Ph\.D|Jr|Sr|Inc|Ltd|Corp|etc)\.$/iu.test(left)) return /^\p{Ll}/u.test(right);
+    if (dotted.test(left)) return !sentenceStarter.test(right) && /^[\p{L}\d]/u.test(right);
     // A solitary capital before a surname or another initial, as in J. R. Tolkien.
     return /\b[A-Z]\.$/u.test(left) && /^\p{Lu}/u.test(right) && !sentenceStarter.test(right);
   }

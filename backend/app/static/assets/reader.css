@@ -13,6 +13,8 @@
 .chapter-bar select {max-width: min(100%,360px); min-width: 0; flex: 1;}
 .chapter-bar[hidden] {display: none;}
 .reader-visible {overflow: hidden;}
+.reader-speech-controls {display:inline-flex; flex-wrap:wrap; align-items:center; gap:4px; max-width:100%;}
+.reader-speech-controls [hidden] {display:none;}
 .reader-leading {font-size: 12px; color: #526b59;}
 .reader-content:has(> p[data-block-no])::after {content: ""; display: block; height: max(0px,calc(100% - 5em));}
 .reader-content .markdown-body {line-height: inherit;}

@@ -12,6 +12,10 @@ test('English abbreviations, initials, numbers and dialogue retain natural sente
     ['“Wait!” Alice whispered.', 'Then, “All right.”'],
     ['Visit https://a.example.org/x?v=1.', 'Email a.b@example.org.'],
     ['He earned a Ph.D.', 'He teaches English.'],
+    ['He earned a Ph.D.', 'Alice started work.'],
+    ['They met in Washington, D.C.', 'Markets rallied.'],
+    ['See Fig. S1 for the results.', 'Compare Eq. (2).'],
+    ['Meet me at 7 a.m. Monday morning.', 'They left early.'],
   ]) assert.deepEqual(spoken(list.join(' ')), list);
   assert.deepEqual(spoken('We went\nhome.  Then ate.'),['We went home.','Then ate.']);
   assert.deepEqual(spoken('First heading\n\nSecond heading'),['First heading','Second heading']);

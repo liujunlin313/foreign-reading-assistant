@@ -116,7 +116,10 @@
     }catch(error){if(word===active)gloss.textContent=error.message;}
     finally{networkLookup.disabled=false;}
   });
-  buttons.append(save, frequency, networkLookup, action("结合原文解释",()=>document.dispatchEvent(new Event("lingua:explain-selection"))));
+  buttons.append(save, frequency, networkLookup, action("朗读本句",()=>{
+    const word=active || picked;
+    if(word) document.dispatchEvent(new CustomEvent("reader:speak-sentence",{detail:word}));
+  }), action("结合原文解释",()=>document.dispatchEvent(new Event("lingua:explain-selection"))));
   card.append(header, gloss, fullForm, english, initials, credit, choiceLabel, buttons, other);
 
   function finishLookup() {

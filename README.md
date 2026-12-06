@@ -23,7 +23,7 @@
 部署者可在电脑上打开 [阅读活动监控](http://127.0.0.1:8780/monitor/admin/activity)，用独立的监控账号查看阅读时段、翻页、划词和 AI 问答用量。首次配置和日志保留规则见[部署说明](docs/HOTSPOT.md#阅读活动监控)。
 
 1. 注册或登录。从左侧按书名、作者、语种、主题或难度找材料。已有书库可搜索「红与黑」。本地无匹配时，应用会尝试其他在线来源。新安装已带 57 篇公共外刊，覆盖 11 种语种；长书需另行采集或恢复公共书库备份。
-2. 打开正文，调整字号和行距，或进入沉浸阅读。点「朗读」从当前可见段落开始播放，沉浸模式下可从「阅读工具」打开控件。长书按章、按段分页读取。英语材料的四级、六级、专四、专八等标签是阅读难度估计。
+2. 打开正文后，点「朗读」从当前可见段落读到页末，或划选一个词，在词卡点「朗读本句」。英语可以组合选择英音、美音与男声、女声，切换后从当前句开头重读。本浏览器记住该账号的选择。沉浸模式下从「阅读工具」打开控件。长书按章、按段分页，英语考试标签是阅读难度估计。
 3. 登录后划词或向助手问词义，即可在生词本查看释义和原句。询问代词指向会保留在对话里。查同一个词满 3、5、10 次，其他材料中的这个词也会出现三档浅色底纹。读到 5 个新位置且没有再查词时减淡一档，累计 15 个时隐藏。离线划词联网后同步。
 4. 在知阅助手结合原文提问，点回答中的证据回到原文。使用 AI 时在本机的 `.reader-local/deepseek-api-key.txt` 第一行填写自己的 DeepSeek API Key，再重新启动。离线词典和已导入材料可独立工作。
 5. 在生词本或「今日复习」打开到期卡片。按时点「记住」时，复习日依次是第 1、2、3、7、15、30 天，最后一次完成后自动移出。「忘记」从头排，「模糊」退一阶段，均在下一个本地自然日再看。也可以用词条右侧的 × 直接移除。在学习日历查看当天读过的材料，同一账号跨设备可回到同一版正文的同一段。
@@ -45,7 +45,7 @@
 - 书库使用 Project Gutenberg 目录及电子书，保留原件和来源链接。再分发时按每本书的版权声明和适用地区核对。[Project Gutenberg 使用条款](https://www.gutenberg.org/policy/permission.html)
 - 外刊支持 Debian News、Global Voices，以及经 Europe PMC 发现的 PLOS 和 eLife 文章。公共归档校验来源、作者与许可。Debian 种子保留 MIT (Expat) 声明。开放论文按出版记录显示 CC BY 或 CC0，Global Voices 文章按原文署名和许可处理。[公共书架的数据与许可说明](docs/public-catalog.md)
 - 随仓分发的离线词典索引来自 Princeton WordNet、Chinese Open Wordnet、Japanese Wordnet，原许可与引用随数据提供。英语练习词频由本地书库统计。[词典许可与来源](packages/reading-metrics/reader_lexicon/licenses/README.md) · [词频生成方法](packages/reading-metrics/reader_lexicon/licenses/English-frequency.md)
-- Docker 镜像通过 Debian 软件包安装 eSpeak NG，以便设备缺少对应语音时在站点生成朗读音频。包内版权与许可见镜像中的 `/usr/share/doc/espeak-ng/copyright`。[eSpeak NG 项目与许可证](https://github.com/espeak-ng/espeak-ng)
+- 英语朗读优先使用设备上能确认口音和音色的本地语音，其余情况由阅读站 Docker 镜像内的 eSpeak NG 在 CPU 上生成 WAV，通过局域网播放。四种英语组合随镜像提供，无需 GPU、模型下载或 TTS API Key。手机离线且没有匹配的设备语音时，需要重新连上阅读站。包内许可见 `/usr/share/doc/espeak-ng/copyright`。[eSpeak NG 项目与许可证](https://github.com/espeak-ng/espeak-ng)
 - FastAPI、SQLAlchemy 采用 MIT，PostgreSQL 使用 PostgreSQL License，SQLite 属于公有领域，Caddy 使用 Apache-2.0，可选 MinIO 服务使用 AGPL-3.0。Python 依赖及其版本列于[学习后端依赖](backend/requirements.txt)和[书库依赖](library/requirements.txt)。通用搜索套件迁入的段落拆分逻辑位于[书库解析器](library/vendor/searchkit_parsers.py)。
 
 ## AI 工具使用声明

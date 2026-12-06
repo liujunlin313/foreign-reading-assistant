@@ -1,4 +1,5 @@
 import io
+import shutil
 import wave
 from types import SimpleNamespace
 
@@ -28,7 +29,7 @@ def test_site_voice_returns_seekable_uncached_wav_and_sends_text_on_stdin(monkey
 
 
 @pytest.mark.parametrize(("language", "gender", "expected"), [
-    ("en-GB", "male", "en-gb"), ("en-GB", "female", "en-gb+f3"),
+    ("en-GB", "male", "en"), ("en-GB", "female", "en+f3"),
     ("en-US", "male", "en-us"), ("en-US", "female", "en-us+f3"),
 ])
 def test_english_voice_profiles(monkeypatch, language, gender, expected):
@@ -39,6 +40,19 @@ def test_english_voice_profiles(monkeypatch, language, gender, expected):
     assert speech.speech(speech.Passage(text="Last summer.", language=language, voice_gender=gender)).body
     with pytest.raises(ValidationError):
         speech.Passage(text="Hello.", language="en", voice_gender="other")
+
+
+@pytest.mark.skipif(not shutil.which("espeak-ng"), reason="requires installed site synthesizer")
+def test_installed_engine_produces_four_distinct_english_recordings():
+    waves = set()
+    for accent in ("en-GB", "en-US"):
+        for gender in ("male", "female"):
+            response = speech.speech(speech.Passage(language=accent, voice_gender=gender,
+                text="Dr. Reed paid $3.14 for a glass of water."))
+            with wave.open(io.BytesIO(response.body)) as audio:
+                assert audio.getnframes() > audio.getframerate()
+                waves.add(audio.readframes(audio.getnframes()))
+    assert len(waves) == 4
 
 
 def test_site_voice_limits_input_and_recovers_capacity_after_failures(monkeypatch):

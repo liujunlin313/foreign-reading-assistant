@@ -11,7 +11,9 @@ router = APIRouter(tags=["learning"])
 _slots = BoundedSemaphore(2)
 _voices = {tag: tag for tag in ("en", "de", "es", "fr", "it", "nl", "pt", "el", "sv", "cs", "ko",
                                 "ja", "ar", "ru", "hi", "pl", "fi", "da", "tr", "uk", "vi")}
-_voices.update({"zh": "cmn", "pt-br": "pt-br", "en-us": "en-us", "en-gb": "en-gb"})
+# "en" is the installed British voice file. The en-gb alias silently drops +f3
+# on Debian's eSpeak NG, producing exactly the male waveform.
+_voices.update({"zh": "cmn", "pt-br": "pt-br", "en-us": "en-us", "en-gb": "en"})
 
 
 class Passage(BaseModel):
