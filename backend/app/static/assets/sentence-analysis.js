@@ -101,8 +101,11 @@
     const payload = {kind:loc.kind,id:String(loc.id),title:loc.title,version:loc.version_id,
       section:loc.section || 0,block_no:Number(block.dataset.blockNo),paragraph_id:block.dataset.paragraphId || null,
       start,end:start+Array.from(sentence).length,sentence};
-    const status = node('p','正在对照原句，分析句子结构…');
+    const status = node('p','正在分析');
     status.setAttribute('role','status');
+    const dots = node('span','...','syntax-loading-dots');
+    dots.setAttribute('aria-hidden','true');
+    status.append(dots);
     panel.replaceChildren(heading('长难句解析'),status);
     try {
       const result = await request(API+'/reading/sentence-analysis',{
