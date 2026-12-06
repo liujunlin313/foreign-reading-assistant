@@ -136,6 +136,8 @@ class Vocabulary(Base, TimestampMixin):
     base_definition: Mapped[str | None] = mapped_column(Text)
     mastery_level: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     status: Mapped[str] = mapped_column(String(20), default="learning", nullable=False)
+    lookup_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
+    unqueried_count: Mapped[int] = mapped_column(Integer, default=0, server_default="0", nullable=False)
     review_interval: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     ease_factor: Mapped[float] = mapped_column(Float, default=2.5, nullable=False)
     repetition_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
@@ -171,6 +173,21 @@ class Vocabulary(Base, TimestampMixin):
         CheckConstraint("ease_factor >= 1.3"),
         Index("ix_vocab_user_due", "user_id", "next_review_at"),
     )
+
+class WordLookupReceipt(Base):
+    """Receipts survive removal of the word so a delayed retry cannot recreate it."""
+    __tablename__ = "word_lookup_receipts"
+    user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    event_id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    vocabulary_id: Mapped[str] = mapped_column(String(36), nullable=False)
+    location_key: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
+class WordEncounter(Base):
+    __tablename__ = "word_encounters"
+    vocabulary_id: Mapped[str] = mapped_column(ForeignKey("vocabularies.id", ondelete="CASCADE"), primary_key=True)
+    location_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+
 
 class VocabularySource(Base):
     __tablename__ = "vocabulary_sources"

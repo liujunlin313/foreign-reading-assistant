@@ -1,6 +1,9 @@
 """Dictionary lookup and vocabulary passages shared by book and article readers."""
 import re
 from functools import lru_cache
+from uuid import UUID
+from app.services.word_memory import location_key
+from app.models.entities import WordEncounter, WordLookupReceipt
 from urllib.parse import quote
 
 import httpx
@@ -92,6 +95,7 @@ def lookup(term: str = Query(min_length=1, max_length=100), language: str = "en"
 
 
 class Passage(BaseModel):
+    event_id: UUID | None = None
     kind: Literal["article", "book"]
     id: str = Field(min_length=1, max_length=128)
     version_id: str = Field(min_length=1, max_length=128)
@@ -138,6 +142,23 @@ def save_passage(payload: Passage, db: Session = Depends(get_db)):
             raise HTTPException(422, "词形与当前原文选区不匹配")
         term = payload.lemma
     normalized = vocabulary_key(term, language)
+    actor = current_user_id()
+    key = location_key(payload.kind, payload.id, payload.version_id, payload.section,
+                       payload.block_no, payload.start, payload.end)
+    new_id = uid()
+    receipt = None
+    if payload.event_id:
+        # Take the write lock before looking up the card, including on retries.
+        inserted = db.execute(insert(WordLookupReceipt).values(user_id=actor, event_id=str(payload.event_id),
+            vocabulary_id=new_id, location_key=key).on_conflict_do_nothing())
+        if not inserted.rowcount:
+            receipt = db.get(WordLookupReceipt, (actor, str(payload.event_id)))
+            old = db.get(Vocabulary, receipt.vocabulary_id)
+            if receipt.location_key != key or (old and old.normalized_term != normalized):
+                raise HTTPException(409, "该查词事件已用于其他词或位置")
+            if not old or old.status == "mastered":
+                db.rollback()
+                return {"id": None, "term": term, "inactive": True}
     if acronym_key(term):
         # Adopt an unambiguous legacy uppercase card without disturbing a
         # lowercase homograph or splitting its existing review history.
@@ -146,11 +167,21 @@ def save_passage(payload: Passage, db: Session = Depends(get_db)):
             Vocabulary.user_id == current_user_id(), Vocabulary.normalized_term == previous,
             Vocabulary.term == term).values(normalized_term=normalized))
     db.execute(insert(Vocabulary).values(
-        id=uid(), user_id=current_user_id(), term=term, normalized_term=normalized,
+        id=new_id, user_id=actor, term=term, normalized_term=normalized,
         base_definition=payload.definition).on_conflict_do_nothing(index_elements=["user_id", "normalized_term"]))
     item = db.scalar(select(Vocabulary).where(Vocabulary.user_id == current_user_id(),
                                               Vocabulary.normalized_term == normalized))
-    if payload.definition and not item.base_definition:
+    if payload.event_id and receipt is None:
+        db.execute(update(WordLookupReceipt).where(WordLookupReceipt.user_id == actor,
+            WordLookupReceipt.event_id == str(payload.event_id)).values(vocabulary_id=item.id))
+        item.lookup_count += 1
+        item.unqueried_count = 0
+        if item.status == "mastered":
+            item.status, item.mastery_level, item.repetition_count = "learning", 0, 0
+            item.review_interval, item.next_review_at, item.last_review_at = 0, None, None
+        db.execute(insert(WordEncounter).values(vocabulary_id=item.id, location_key=key).on_conflict_do_nothing())
+    if payload.definition and (not item.base_definition or
+            (payload.definition_language == "zh" and item.definition_language != "zh")):
         item.base_definition = payload.definition
     lexical = insert(VocabularyLexeme).values(vocabulary_id=item.id, lemma=term,
                 term_language=language, definition_language=payload.definition_language if payload.definition else None)
@@ -166,7 +197,7 @@ def save_passage(payload: Passage, db: Session = Depends(get_db)):
     if added.rowcount == 1:
         db.add(PassageSurface(passage_id=passage_id,surface=payload.term))
     db.commit()
-    return {"id": item.id, "term": item.term}
+    return {"id": item.id, "term": item.term, "lookup_count": item.lookup_count}
 
 
 def _excerpt(text, start, end):
