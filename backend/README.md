@@ -24,7 +24,7 @@ if (!(Test-Path -LiteralPath .env)) { Copy-Item -LiteralPath .env.example -Desti
 
 工作台支持粘贴正文、上传 TXT、DOCX 和带文字层的 PDF，上传文件最大 20 MB。导入后可阅读文章、记录进度、收藏生词和添加笔记。扫描 PDF 需要先做 OCR。
 
-书库节选的导入命令见[仓库使用说明](../README.md)。示例文章、演示步骤和接口历史资料见[教学文章](../demo/)、[演示讲稿](../docs/DEMO_SCRIPT.md)与[交付报告](../docs/)。
+书库节选的导入命令见[书库节选导入示例](../docs/TECHNICAL_HANDOFF.md#书库节选导入示例)。示例文章、演示步骤和接口历史资料见[教学文章](../demo/)、[演示讲稿](../docs/DEMO_SCRIPT.md)与[交付报告](../docs/)。
 
 ## 获取在线期刊文章
 

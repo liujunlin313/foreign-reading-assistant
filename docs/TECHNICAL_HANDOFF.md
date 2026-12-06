@@ -30,3 +30,66 @@
 | 分屏与离线 | 桌面切换沉浸阅读，手机切换助手和正文；保存一篇材料后关闭网络，刷新并从离线列表重新打开。 |
 
 容器状态使用 `.\deploy\reader.ps1 status` 检查。热点链路可在仓库根目录运行 `python deploy/doctor.py`。后端回归位于 [backend/tests](../backend/tests)，浏览器逻辑回归位于 [backend/tests-js](../backend/tests-js)，书库回归位于 [library/tests](../library/tests)。开发环境的运行说明见[学习后端](../backend/README.md)与[书库](../library/README.md)。
+
+## 演示章节与回归命令
+
+交接包中的 `知阅-功能演示.mp4` 全长 4 分 31 秒，含普通话旁白与真实的英语朗读音轨。
+
+| 时间 | 画面与验收点 |
+| --- | --- |
+| 00:05 / 00:23 / 00:50 | Docker 部署和热点分享页；书架与学习日历；从 TXT 打开新闻并调整字号、行距。 |
+| 01:05 / 01:17 / 01:35 | 在原句上看长难句结构、听英音女声，再划选 CL，按 Tab 填问题并点依据回原文。 |
+| 01:59 / 02:08 | 电脑翻页，同一账号在移动浏览器模拟中回到第五章第 31 段。 |
+| 02:30 / 02:52 | 从 LTS 词条进入「今日复习」，查看释义、评分，然后在生词本核对下次复习日期。 |
+| 03:12 / 03:17 / 03:40 | 监控中核对 AI 耗时与用量；跨端位置冲突与断网恢复；六个账号同屏实录。 |
+| 04:05 | 团队如何根据试用发现问题、决定修改，再由 AI 编程助手实现和验证。 |
+
+在部署主机运行 `python deploy/doctor.py` 可以检查热点地址的 HTTP、受信任 HTTPS、公共书架及版本化长书接口。交付录制时四项均通过。移动端画面采用浏览器模拟，实体手机可按热点指南执行同一验收流程。两批各 6 个全新账号的本机并发测试中，72 次翻页的 P95 为 110 毫秒，72 次划词到首个有效词义的 P95 为 219 毫秒。逐次数据和测试环境见交接包中的 `六账号并发验收.json`，这些数字对应本机阅读与词典操作。
+
+从仓库根目录可分别运行下面的回归。Python 命令使用对应子项目已安装依赖的环境；虚拟环境的准备步骤见各自的 README。主分支的检查定义见[测试工作流](../.github/workflows/team-update.yml)。
+
+~~~powershell
+Push-Location backend
+.\.venv\Scripts\python.exe -m pytest -q
+Pop-Location
+Push-Location library
+.\.venv\Scripts\python.exe -m unittest discover -s tests
+Pop-Location
+node --test backend/tests-js/*.test.cjs
+python -m unittest discover -s .github/scripts
+~~~
+
+## 书库节选导入示例
+
+在不同终端分别启动 `.\library\reader.ps1 serve` 和 `.\backend\scripts\windows_run.ps1`。以下示例假定书库中已有《战争与和平》（编号 2600）。从指定章取最多三个正文块，把节选作为一篇文章保存到学习后端，同一节选可以按来源链接定位。
+
+```powershell
+$bookId = 2600
+$section = 38
+$offset = 0
+$libraryUrl = 'http://127.0.0.1:8765'
+$learningUrl = 'http://127.0.0.1:8000/api/v1'
+$toc = Invoke-RestMethod "$libraryUrl/books/$bookId/contents"
+$pageUrl = "$libraryUrl/books/$bookId/read?section=$section&offset=$offset&limit=3&version=$($toc.version_id)"
+$page = Invoke-RestMethod $pageUrl
+if (-not $page.blocks.Count) { throw '该位置没有正文，请从目录中选择有效的章节和偏移。' }
+$payload = @{
+    title = "$($toc.book.title) · 章节 $section · 起始段 $offset"
+    content = $page.blocks.body -join "`n`n"
+    author = $toc.book.authors -join ', '
+    source_name = 'Project Gutenberg'
+    source_url = $pageUrl
+    source_type = 'web'
+} | ConvertTo-Json
+$reader = Get-Credential -Message '输入已注册的阅读账号和密码'
+$login = @{ username = $reader.UserName; password = $reader.GetNetworkCredential().Password } | ConvertTo-Json
+$null = Invoke-RestMethod "$learningUrl/auth/login" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($login)) -SessionVariable readerSession
+$article = Invoke-RestMethod "$learningUrl/articles" -WebSession $readerSession -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($payload))
+Invoke-RestMethod "$learningUrl/articles/$($article.id)/content" -WebSession $readerSession
+```
+
+完整书籍保存在书库中，学习后端保存本次选取的正文、句子和学习记录。版本号、章节编号与段落偏移一同保存在来源链接里。改变端口或迁移机器后，访问原链接需要使用对应的书库地址和同一份书库数据。
+
+## 工程依赖与许可
+
+FastAPI、SQLAlchemy 采用 MIT，PostgreSQL 使用 PostgreSQL License，SQLite 属于公有领域，Caddy 使用 Apache-2.0，可选 MinIO 服务使用 AGPL-3.0。Python 依赖及其版本列于[学习后端依赖](../backend/requirements.txt)和[书库依赖](../library/requirements.txt)。通用搜索套件迁入的段落拆分逻辑位于[书库解析器](../library/vendor/searchkit_parsers.py)。

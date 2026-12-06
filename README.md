@@ -1,148 +1,95 @@
-# 知阅 LinguaFlow · 外刊学习助手
+# 知阅 LinguaFlow
 
-知阅是一套可以部署在笔记本上的外刊阅读站。电脑开着 Docker，接入同一 Wi-Fi 或热点的读者就可以用手机或电脑浏览器看同一个公共书架。每个账号有自己的阅读位置、生词和复习记录。读者在外刊里遇到 *LTS*，可以当场看释义，把词和原句一起存下，第二天从「今日复习」回到那句话。
+知阅是一个自托管的多语外刊阅读与学习工具。读者可以找到一篇适合自己水平的外刊，在原句里查词、听读和提问，把生词留到下一次复习。阅读站运行在一台电脑上，同一 Wi-Fi 或热点里的手机和电脑都能访问。
 
-## 启动和验收
+[主要功能](#主要功能) · [技术栈](#技术栈) · [快速启动](#快速启动) · [本地语音与词典下载](#本地语音与词典下载) · [DeepSeek 接入](#deepseek-接入) · [演示与开发文档](#演示与开发文档)
 
-### 在 Windows 电脑启动
+![知阅的沉浸阅读界面。正文里三个并列主语分别带有边框，下方显示中文译文和主干分析。](docs/images/sentence-analysis.jpg)
 
-准备 PowerShell 和启用了 Linux 容器的 Docker Desktop。首次构建需要联网下载镜像和依赖。在仓库根目录运行下面的命令，适合多台设备共同验收。
+*同一句英文可以分层看：图中选了「主句主语的三项并列」，再点「句首让步状语从句」便能换一个角度读。示例文章出自 Mohammedjud Hassen Ahmed、Shegaw Anagaw Mengiste 与 Mulusew Andualem Asemahagn，正文上的中文标注由知阅生成。* [PLOS ONE 原文](https://europepmc.org/articles/PMC13833119) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 
-~~~powershell
-.\deploy\reader.ps1 start
-~~~
+## 项目亮点
 
-| 设备或用途 | 操作 | 成功标志 |
-| --- | --- | --- |
-| 部署电脑 | 浏览器打开 <http://127.0.0.1:8780/> | 显示公共书架，能打开一篇外刊 |
-| 同热点的手机或另一台电脑 | 将设备接入同一个热点，在部署电脑上打开脚本生成的 `.reader-local/join.html`，扫「在线阅读」码或输入页面所列地址 | 对方能从自己的浏览器读到同一篇公共文章 |
-| 登录、跨端续读和离线阅读 | 在移动设备安装并信任这台部署电脑导出的根证书，再使用分享页的 HTTPS 地址。两端登录同一账号 | 电脑保存位置后，手机打开同一材料可续读到原段。先保存离线的材料，可在断网后重开 |
-| 检查或结束服务 | `.\deploy\reader.ps1 status` 查看状态，`.\deploy\reader.ps1 stop` 停止服务 | 账号和正文持久化在 Docker 数据卷，重启后可继续使用 |
+- **问完还能回到那句话。** 划选 `CL` 这类有多种含义的缩写，可以先看词卡，再问「它在这里指什么？」。助手结合附近段落作答，每条依据都能点回同一版本的原文。长难句解析还会直接框出从句和并列成分。
+- **生词跟着读者跨书走。** 同一个词累计查到 3、5、10 次，之后在其他材料里遇到它时，底色会逐档加深。后来读到 5 个不同位置都没再查，提示减淡一档；到 15 个位置便消失。复习卡保留原句、掌握度和下次复习日期。
+- **换块屏幕也能接着读。** 进度记到材料版本、章节和段落。电脑读到第五章第 31 段，换到手机仍能落在这一段。两端同时改了进度时，读者可以选择保留哪个位置。
 
-个人在本机阅读可以直接运行 `.\run.ps1`。它会打开浏览器，并在最后一个阅读页面关闭、心跳超过空闲宽限后停服。热点或网卡地址改变后，以本次启动生成的二维码为准。部署说明涵盖 Android 和 iOS 的证书信任步骤、热点隔离、防火墙以及连接诊断。[热点与 Docker 部署指南](docs/HOTSPOT.md)
+## 主要功能
 
-### 数据和可选服务
-
-- **初次安装即可阅读。** 镜像内含 11 种语言的 57 篇公共外刊。想重现演示里的长书库，可从交接包的「公共书库」向新部署的空长书库恢复。备份包含 502 本长书，原件和导入数据附有校验值。恢复命令和幂等规则见[公共资料迁移](docs/HOTSPOT.md#迁移长书和公共外刊)。
-- **AI 精读使用部署者的 DeepSeek API Key。** 在本机 `.reader-local/deepseek-api-key.txt` 第一行填写密钥，重新启动阅读站。已导入正文、本地词典、自然日复习、学习日历和 Docker 站点朗读均可独立使用。
-- **监控使用独立账号。** 部署者可运行 `python deploy/configure_monitor.py` 设置凭据，重启后在本机查看阅读、翻页、划词、模型问答与用量。读者界面说明记录范围，公共资料备份仅携带可分享内容。[访问监控与日志保留](docs/HOTSPOT.md#阅读活动监控)
-
-## 用一个词验收阅读和复习
-
-| 操作 | 可观察的结果 |
+| 功能 | 可以做什么 |
 | --- | --- |
-| 获取一篇材料 | 从公共书架按书名、语种、主题或难度搜索。本地无匹配时尝试在线候选，也可从「导入」选择自己的 TXT、PDF 或 Word 文档。英文难度以四级、六级、专四、专八等参考标签展示，帮助读者选材。 |
-| 阅读和续读 | 打开正文，调整字号与行距，切换沉浸阅读。学习日历按天列出读过的材料。同一账号跨设备按版本与段落恢复位置，换行和页高可随设备变化。 |
-| 从词回到句子 | 划选英文缩写 *LTS*，查看中文释义、英文全称和原句。普通词义查询可进入生词本。「结合原文解释」支持 Tab 填入问题，回答中的依据可跳回原段。 |
-| 完成一次复习 | 在生词本展开词条的「查看原句」，点「复习今天的生词」。先回想，再点「查看释义并评分」和「记住」。回到生词本，第一次成功评分的词条旁会显示下一个本地自然日的复习日期。掌握度可手动调整，右侧的 × 可移除词条。 |
-| 精读与朗读 | 选中英文句子查看中文译文，在原句上逐层看主干、让步从句或并列结构。词卡的「朗读本句」按完整句子播放；英语支持英音、美音和男女声。 |
+| 找外刊和长书 | 按标题、作者、语种、主题或难度找材料。本地无结果时尝试在线查找，命中后也能继续找其他版本。《红与黑》支持中文书名、`redandblack` 及 `blackandred` 等写法。外刊来源包括 Debian News、Global Voices 和经 Europe PMC 收录的开放论文，长书来自 Project Gutenberg。 |
+| 阅读与听读 | 导入 TXT、DOCX 或带文字层的 PDF，调整字号与行距，切换沉浸或夜间阅读。可按句播放英文，并切换英音、美音、男声和女声。英语材料显示四级、六级、专四、专八等练习难度参考。 |
+| 多语精读 | 划选单词、短语和缩写，查看中英文释义与出处。提供英、中、日离线词典，支持日语词形还原、中文简繁匹配。11 种语言的公共书架与离线词典的覆盖范围分别标示。 |
+| 生词与复习 | 生词保留原句，支持手动移除和标记掌握度。「今日复习」先让读者回忆，再显示释义和评分。按期连续选择「记住」时，复习安排在第 1、2、3、7、15、30 天。 |
+| 多端与学习记录 | 同账号同步书签、生词和学习日历；在受信任的 HTTPS 页面保存材料后，可断网继续读。独立监控台可查看阅读、翻页、划词和 AI 用量，阅读器会向用户说明记录范围。 |
 
-按时连续选「记住」时，复习落在第 1、2、3、7、15、30 天。选「忘记」从头排，「模糊」退一阶段，最后一次达标后移出生词本。词条保留最初的原句，因此复习仍然围绕实际读过的材料。
+## 技术栈
 
-## 针对阅读中的三个问题做的设计
-
-| 读者遇到的问题 | 实现选择 | 怎样检验 |
-| --- | --- | --- |
-| 同一个词换本书又不认识，大面积高亮还会打断阅读 | 生词归属于读者，原句归属于材料版本。累计查 3、5、10 次分档加深浅色底纹；后来读到 5 个不同位置且未重查时减淡一档，到 15 个位置时取消提示。 | 换另一篇包含该词的材料仍可提示；反复滚过同一段只算一个位置。 |
-| 词典给出字面释义，读者仍不确定缩写或代词在此处指什么 | 问题连同选区和附近段落提交。回答保留原文依据，指代问题与要记的词义分开处理。 | 成片中的 *CL* 示例既解释了上下文线索，也指出所给段落没有明写全称。点第一条依据会回到相同版本的引用段。 |
-| 手机屏幕变窄，同一页的位置发生变化 | 记录材料版本、章和段落；跨端写入检查书签版本，遇到冲突由读者选择。公共正文可共享，个人进度和词条按账号保存。 | 电脑翻到第五章第 31 段，手机恢复同段。另用六个独立账号同时读同书和不同书，核对各自书签和生词。 |
-
-## 工程结构与数据边界
-
-| 目录 | 职责与维护入口 |
+| 层次 | 采用的技术与职责 |
 | --- | --- |
-| [backend/app](backend/app/) | FastAPI 学习服务。`api/` 接受请求，其中 `reviews.py` 计算下次复习日期。`schemas/` 定义数据边界，`services/` 处理正文、词义和原文校验，`models/` 映射持久化对象，`core/` 管理会话、数据库和配置，`agent/` 接入助手。 |
-| [backend/app/static](backend/app/static/) | 同源桌面及手机阅读界面、独立监控页面。`assets/` 按阅读器、生词、日历、复习、离线和账号功能拆分。 |
-| [backend/alembic](backend/alembic/) · [backend/prompts](backend/prompts/) · [backend/scripts](backend/scripts/) | 学习库迁移、分任务的模型提示，以及种子导入、环境检查和运维脚本。SQLite 保存外刊版本、段落索引及私人学习数据。 |
-| [library](library/) | Python 长书服务和命令行。PostgreSQL 保存元数据、版本、章节和正文块；原文件独立保存。浏览器请求当前章节或指定页需要的段落。 |
-| [packages/reading-metrics](packages/reading-metrics/) | 学习服务与书库共享的词形、词典、词频、标题匹配和难度计算。词典数据保留来源和许可证。 |
-| [deploy](deploy/) · [compose.yaml](compose.yaml) | Docker Compose 编排阅读站、采集、数据库与网关。Caddy 提供同源 HTTP/HTTPS 入口，MinIO 可保存自定义头像。还包括备份恢复、热点诊断和二维码生成。 |
-| [backend/tests](backend/tests/) · [backend/tests-js](backend/tests-js/) · [library/tests](library/tests/) · [.github](.github/) | Python、浏览器逻辑和书库回归；推送主分支时自动检查。 |
-| [demo](demo/) · [docs](docs/) | 可导入的示例材料、复现步骤与设计文档。部署以热点指南为准，接口以运行实例和当前代码为准。 |
+| 浏览器 | HTML、CSS、原生 JavaScript，桌面和移动端共用阅读界面。Service Worker 提供离线阅读，Web Speech API 调用设备语音。 |
+| 学习服务 | Python 3.13、FastAPI、SQLAlchemy、Alembic；SQLite 和 FTS5 保存并检索外刊正文，账号、书签、生词和复习记录也在学习库中。 |
+| 长书服务 | Python CLI / HTTP 接口与 PostgreSQL 18。原文件写入独立数据卷，数据库按版本、章节和段落存储正文，阅读器按需取一页。 |
+| 语言处理 | eSpeak NG 在站点生成语音，WordNet 提供本地词义，Janome 和 OpenCC 处理日语词形与中文简繁。DeepSeek 负责需要语境推理的任务。 |
+| 部署与存储 | Docker Compose 管理阅读站、书库、采集进程和数据库；Caddy 提供同源 HTTP/HTTPS 入口，MinIO 用于自定义头像。 |
 
-维护者可从[源码导航与注释约定](docs/CODE_GUIDE.md)定位各目录、入口、测试和生成资源，从[开发设计与复核方法](docs/TECHNICAL_HANDOFF.md)核对存储、日志与账号边界。学习服务启动后提供交互式 API 文档。[学习后端开发环境](backend/README.md) · [书库与交互式 CLI](library/README.md)
+## 快速启动
 
-## 验收记录与演示导航
-
-交接包中的 `知阅-功能演示.mp4` 全长 4 分 31 秒，含普通话旁白与真实的英语朗读音轨。
-
-| 时间 | 画面与验收点 |
-| --- | --- |
-| 00:05 / 00:23 / 00:50 | Docker 部署和热点分享页；书架与学习日历；从 TXT 打开新闻并调整字号、行距。 |
-| 01:05 / 01:17 / 01:35 | 在原句上看长难句结构、听英音女声，再划选 CL，按 Tab 填问题并点依据回原文。 |
-| 01:59 / 02:08 | 电脑翻页，同一账号在移动浏览器模拟中回到第五章第 31 段。 |
-| 02:30 / 02:52 | 从 LTS 词条进入「今日复习」，查看释义、评分，然后在生词本核对下次复习日期。 |
-| 03:12 / 03:17 / 03:40 | 监控中核对 AI 耗时与用量；跨端位置冲突与断网恢复；六个账号同屏实录。 |
-| 04:05 | 团队如何根据试用发现问题、决定修改，再由 AI 编程助手实现和验证。 |
-
-在部署主机运行 `python deploy/doctor.py` 可以检查热点地址的 HTTP、受信任 HTTPS、公共书架及版本化长书接口。交付录制时四项均通过。移动端画面采用浏览器模拟，实体手机可按热点指南执行同一验收流程。两批各 6 个全新账号的本机并发测试中，72 次翻页的 P95 为 110 毫秒，72 次划词到首个有效词义的 P95 为 219 毫秒。逐次数据和测试环境见交接包中的 `六账号并发验收.json`，这些数字对应本机阅读与词典操作。
-
-从仓库根目录可分别运行下面的回归。Python 命令使用对应子项目已安装依赖的环境；虚拟环境的准备步骤见各自的 README。主分支的检查定义见[测试工作流](.github/workflows/team-update.yml)。
-
-~~~powershell
-Push-Location backend
-.\.venv\Scripts\python.exe -m pytest -q
-Pop-Location
-Push-Location library
-.\.venv\Scripts\python.exe -m unittest discover -s tests
-Pop-Location
-node --test backend/tests-js/*.test.cjs
-python -m unittest discover -s .github/scripts
-~~~
-
-## 第三方资源与许可证
-
-- 书库使用 Project Gutenberg 目录及电子书，保留原件和来源链接。再分发时按每本书的版权声明和适用地区核对。[Project Gutenberg 使用条款](https://www.gutenberg.org/policy/permission.html)
-- 外刊支持 Debian News、Global Voices，以及经 Europe PMC 发现的 PLOS 和 eLife 文章。公共归档校验来源、作者与许可。Debian 种子保留 MIT (Expat) 声明。开放论文按出版记录显示 CC BY 或 CC0，Global Voices 文章按原文署名和许可处理。[公共书架的数据与许可说明](docs/public-catalog.md)
-- 随仓分发的离线词典索引来自 Princeton WordNet、Chinese Open Wordnet、Japanese Wordnet，原许可与引用随数据提供。英语练习词频由本地书库统计。[词典许可与来源](packages/reading-metrics/reader_lexicon/licenses/README.md) · [词频生成方法](packages/reading-metrics/reader_lexicon/licenses/English-frequency.md)
-- 英语朗读优先使用设备上能确认口音和音色的本地语音，其余情况由阅读站 Docker 镜像内的 eSpeak NG 在 CPU 上生成 WAV，通过局域网播放。四种英语组合随镜像提供，无需 GPU、模型下载或 TTS API Key。手机离线且没有匹配的设备语音时，需要重新连上阅读站。包内许可见 `/usr/share/doc/espeak-ng/copyright`。[eSpeak NG 项目与许可证](https://github.com/espeak-ng/espeak-ng)
-- FastAPI、SQLAlchemy 采用 MIT，PostgreSQL 使用 PostgreSQL License，SQLite 属于公有领域，Caddy 使用 Apache-2.0，可选 MinIO 服务使用 AGPL-3.0。Python 依赖及其版本列于[学习后端依赖](backend/requirements.txt)和[书库依赖](library/requirements.txt)。通用搜索套件迁入的段落拆分逻辑位于[书库解析器](library/vendor/searchkit_parsers.py)。
-
-## AI 工具使用声明
-
-**开发过程。** 团队提出产品构思，决定开发顺序和每轮验收条件，并在自己运行、试读和测试后提出下一次修改。具体代码实现主要由 OpenAI Codex 根据这些要求完成；它也参与编写测试、复现问题、运行检查和整理文档。比如团队试读后发现长标题自带小滚动条，要求桌面和手机都只显示两行、按需展开；又在精读弹窗发现加粗符号直接露出，提出用 Tab 补全选区问题。仓库里可查看这两次修改对应的实现和差异。[标题修改](https://github.com/liujunlin313/foreign-reading-assistant/commit/64f4ab9) · [精读问题补全](https://github.com/liujunlin313/foreign-reading-assistant/commit/81ea6b9)
-
-**产品运行时。** 知阅使用 DeepSeek。模型和开发工具承担的工作不同，读者会在以下位置用到模型。
-
-| 入口 | 模型参与的工作 | 应用自己核对或完成的工作 |
-| --- | --- | --- |
-| 知阅助手、结合原文提问 | 用中文解释术语、代词、句子和段落，并指出采用的原文依据 | 服务端从指定版本取回附近段落，校验引用编号，将「查看依据」连回原段。模型用量和耗时由服务端记录。 |
-| 阅读时划词 | 配置了密钥后，可用局部原句和词典信息补充缺失的中文短释或英文详释 | 先确定选区、短语、缩略词和词形，再查词典。已有双语释义可直接使用；补充失败时仍显示已查到的内容。 |
-| 英文长难句解析 | 给出中文译文、句子主干、从句与并列项，并引用对应原文词组 | 服务端核对材料版本、原句和字符区间，能定位的成分才在原句上标出，读者可逐层展开。 |
-
-复习的到期日期由自然日排期规则计算。查词次数、原文接触次数和阅读位置由数据库记录。TTS 优先用匹配的设备语音，Docker 内提供 eSpeak NG。以上功能各有可复现的结果，模型密钥只保存在部署者本机。
-
-<details>
-<summary>开发者附录 · 从书库节选一页到学习工作台</summary>
-
-
-在不同终端分别启动 `.\library\reader.ps1 serve` 和 `.\backend\scripts\windows_run.ps1`。以下示例假定书库中已有《战争与和平》（编号 2600）。从指定章取最多三个正文块，把节选作为一篇文章保存到学习后端，同一节选可以按来源链接定位。
+**在 Windows 上安装 Docker Desktop，启用 Linux 容器。** 下载本仓库源码并解压，在含 `run.ps1` 的根目录打开 PowerShell。首次构建需要联网获取镜像和依赖。[Docker Desktop 下载](https://docs.docker.com/desktop/setup/install/windows-install/)
 
 ```powershell
-$bookId = 2600
-$section = 38
-$offset = 0
-$libraryUrl = 'http://127.0.0.1:8765'
-$learningUrl = 'http://127.0.0.1:8000/api/v1'
-$toc = Invoke-RestMethod "$libraryUrl/books/$bookId/contents"
-$pageUrl = "$libraryUrl/books/$bookId/read?section=$section&offset=$offset&limit=3&version=$($toc.version_id)"
-$page = Invoke-RestMethod $pageUrl
-if (-not $page.blocks.Count) { throw '该位置没有正文，请从目录中选择有效的章节和偏移。' }
-$payload = @{
-    title = "$($toc.book.title) · 章节 $section · 起始段 $offset"
-    content = $page.blocks.body -join "`n`n"
-    author = $toc.book.authors -join ', '
-    source_name = 'Project Gutenberg'
-    source_url = $pageUrl
-    source_type = 'web'
-} | ConvertTo-Json
-$reader = Get-Credential -Message '输入已注册的阅读账号和密码'
-$login = @{ username = $reader.UserName; password = $reader.GetNetworkCredential().Password } | ConvertTo-Json
-$null = Invoke-RestMethod "$learningUrl/auth/login" -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($login)) -SessionVariable readerSession
-$article = Invoke-RestMethod "$learningUrl/articles" -WebSession $readerSession -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($payload))
-Invoke-RestMethod "$learningUrl/articles/$($article.id)/content" -WebSession $readerSession
+.\run.ps1
 ```
 
-完整书籍保存在书库中，学习后端保存本次选取的正文、句子和学习记录。版本号、章节编号与段落偏移一同保存在来源链接里。改变端口或迁移机器后，访问原链接需要使用对应的书库地址和同一份书库数据。
+浏览器会自动打开。首次安装已带 **57 篇、11 种语言**的公共外刊，可以立刻打开一篇试读。交接包另附 **502 本长书**的公共书库备份，可恢复到新部署的空书库。[公共书库恢复说明](docs/HOTSPOT.md#迁移长书和公共外刊)
 
-</details>
+**给同热点的手机或同学使用**，在同一目录运行 `.\deploy\reader.ps1 start` 让服务常开。电脑可打开 <http://127.0.0.1:8780/>，手机可扫 `.reader-local/join.html` 里的在线阅读码。登录、跨端续读和离线缓存使用分享页的 HTTPS 地址，首次需要在手机上信任部署电脑导出的根证书。结束共享运行 `.\deploy\reader.ps1 stop`。[热点、证书与连接排查](docs/HOTSPOT.md)
+
+## 本地语音与词典下载
+
+Docker 会安装语音引擎和语言处理依赖，离线词典索引随仓提供。当前验收容器为 Debian 13，已核对 `espeak-ng` 和 `espeak-ng-data` 的安装版本均为 `1.52.0+dfsg-5`。下表中的下载地址可用于独立安装或复现数据。
+
+| 资源 | 项目如何使用 | 下载或复现 |
+| --- | --- | --- |
+| **eSpeak NG 与语音数据** | 英语先尝试设备上匹配口音和音色的本地声音。找不到时，Docker 用 CPU 合成 WAV，英音男/女使用 `en`、`en+f3`，美音男/女使用 `en-us`、`en-us+f3`。引擎采用规则合成，四种声音随软件包安装，无需另下神经网络权重、GPU 或云端 TTS 密钥。 | [官方发行包（含 Windows 安装程序）](https://github.com/espeak-ng/espeak-ng/releases) · [Debian 引擎](https://packages.debian.org/trixie/espeak-ng) · [Debian 语音数据](https://packages.debian.org/trixie/espeak-ng-data) · [项目安装步骤](Dockerfile) |
+| **Princeton WordNet 3.0、Open Multilingual Wordnet 1.4** | 英语词形和释义，以及中文、日语词条。项目已将索引压缩打包，阅读时直接从本机查找。重建时下载右边两个 ZIP，按清单校验 SHA-256。 | [wordnet.zip](https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/wordnet.zip) · [omw-1.4.zip](https://raw.githubusercontent.com/nltk/nltk_data/gh-pages/packages/corpora/omw-1.4.zip) · [校验值](packages/reading-metrics/reader_lexicon/data/manifest.json) · [生成方法与许可](packages/reading-metrics/reader_lexicon/licenses/README.md) |
+| **Janome 0.5.0、OpenCC Python 0.1.7** | 日语分词和词形还原、中文简繁转换。两项依赖随阅读指标包安装。 | [Janome 下载](https://pypi.org/project/Janome/0.5.0/#files) · [OpenCC Python 下载](https://pypi.org/project/opencc-python-reimplemented/0.1.7/#files) · [版本约束](packages/reading-metrics/pyproject.toml) |
+| **英语练习词频表** | 从 501 部本地 Gutenberg 英文文本统计出 10,000 个词形，结合句长和长词比例估计阅读难度。四、六级等标签用于选材参考。 | [随仓词频表](packages/reading-metrics/reader_lexicon/data/english-frequency.txt.gz) · [统计口径与重建方法](packages/reading-metrics/reader_lexicon/licenses/English-frequency.md) |
+
+想让 Windows 浏览器使用系统语音，可在系统的「语音 → 管理语音」添加英语（英国）或英语（美国）。浏览器能提供的音色因设备而异；知阅可识别 George、Hazel、David、Zira 等声音。[微软语音安装说明](https://support.microsoft.com/en-us/accessibility/windows/narrator/appendix-a-supported-languages-and-voices) · [设备语音匹配规则](backend/app/static/assets/reading-voices.js)
+
+## DeepSeek 接入
+
+模型运行在 DeepSeek 服务端。知阅后端默认用 `deepseek-flash`，通过 `POST https://api.deepseek.com/chat/completions` 发起请求。书架、正文阅读、基础词典、自然日复习和站点英语朗读都能在未配置模型时使用。[DeepSeek 官方 API 文档](https://api-docs.deepseek.com/) · [项目调用代码](backend/app/agent/deepseek.py)
+
+### 配置部署者自己的密钥
+
+1. 从 [DeepSeek 控制台](https://platform.deepseek.com/api_keys) 创建自己的 API Key。
+2. Docker 部署首次启动后，用本机文本编辑器打开或新建 `.reader-local/deepseek-api-key.txt`，文件内只放一行密钥并保存。如需指定模型，可在 `.reader-local/app.env` 设置 `DEEPSEEK_MODEL`。直接运行 Python 后端时，在本机 `backend/.env` 设置 `DEEPSEEK_API_KEY`。[空值配置示例](backend/.env.example)
+3. 再次运行 `.\deploy\reader.ps1 start` 应用配置。打开 [本机 AI 配置状态](http://127.0.0.1:8780/api/v1/system/ai-health) 可查看 `configured` 和模型名。要验证真实连通性，在已打开的文章中提一个问题并查看原文依据。
+
+凭据由后端读取并加到发往 DeepSeek 的鉴权请求头。`.reader-local/` 和 `backend/.env` 已从 Git 跟踪及 Docker 构建上下文排除；分享源码时使用 Git 归档。[Git 忽略规则](.gitignore) · [Docker 忽略规则](.dockerignore)
+
+### 哪些操作会调用模型
+
+以下路径均以 `/api/v1` 开头。阅读站会按启用的监控配置记录问答、耗时和用量。[监控与日志说明](docs/HOTSPOT.md#阅读活动监控)
+
+| 读者操作 | 站内入口 | 发给 DeepSeek 的内容与结果 |
+| --- | --- | --- |
+| 在知阅助手或精读弹窗结合原文提问 | `/assistant/ask`、`/insights/explain` | 发送问题、选中文字及带编号的邻近段落，回答引用有效编号后才显示。未配置密钥时仍可查看引用原段。无选文的通用提问可走工具调用；按考试等级找文走本地推荐。[助手分流](backend/app/api/agent_routes.py) · [原文问答](backend/app/api/context_ai.py) |
+| 划词后补双语释义 | `/dictionary/selection/bilingual` | 基础查询先查本地词典。需要补释时才发送词形、已有释义和选区两侧各最多 220 个字符；失败时保留已有词卡。[划词实现](backend/app/api/lexicon.py) |
+| 解析英文长难句 | `/reading/sentence-analysis` | 发送原句、编号词及邻近语境，取回译文、主干、从句和并列结构。后端校验位置后才在原文画框；已有解析可复用。[句子解析](backend/app/api/sentence_reading.py) |
+| 词句讲解、段落分析、文章摘要 | `/ai/word-explain`、`/ai/sentence-analyze`、`/ai/paragraph-analyze`、`/ai/article-summary` | 分析对象随请求变化。摘要会使用所选文章版本的全文，长文按块分析再综合，因此一次摘要可能包含多次模型调用。[分析流程](backend/app/services/analysis.py) |
+
+## 演示与开发文档
+
+交接包中的 **《知阅-功能演示》** 全长 **4 分 31 秒**。可从 **01:05** 看长难句解析和原句朗读，从 **01:35** 看 `CL` 语境问答，从 **02:30** 看「今日复习」怎样显示下次日期，从 **03:40** 看六账号同时阅读。移动端画面为浏览器设备模拟，部署主机另已验证热点地址的 HTTP 与受信任 HTTPS。[验收与复核步骤](docs/TECHNICAL_HANDOFF.md)
+
+| 想了解什么 | 从这里开始 |
+| --- | --- |
+| 阅读器、长书服务、接口和测试分别在哪里 | [源码导航](docs/CODE_GUIDE.md) · [学习服务](backend/README.md) · [书库与命令行](library/README.md) |
+| 怎么备份、迁移和排查热点连接 | [部署指南](docs/HOTSPOT.md) |
+| 内容来源与第三方许可 | [外刊署名与再分发](docs/public-catalog.md) · [Gutenberg 使用条款](https://www.gutenberg.org/policy/permission.html) · [词典许可](packages/reading-metrics/reader_lexicon/licenses/README.md) · [eSpeak NG 许可](https://github.com/espeak-ng/espeak-ng) |
+
+**开发中的 AI 使用。** 团队提出产品构思、安排开发节奏，并在亲自运行、试读、测试后决定每轮改什么。OpenAI Codex 按这些要求实现代码、补充测试并协助排查。读者现在看到的「长标题按需展开」和「在精读弹窗按 Tab 补全问题」，都来自实际试读后的反馈。对应修改可沿提交记录复核。[标题交互](https://github.com/liujunlin313/foreign-reading-assistant/commit/64f4ab9) · [精读弹窗](https://github.com/liujunlin313/foreign-reading-assistant/commit/81ea6b9)
