@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field, ValidationError
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.models.entities import AIAnalysis, Article, ArticleVersion
+from app.services.sentence_map import SentenceMap, numbered_words, annotated
 
 class WordResult(BaseModel):
     term: str
@@ -65,12 +66,13 @@ def _load_prompt(filename: str, fallback: str) -> str:
 
 
 PROMPTS = {
+    "sentence_map": _load_prompt("sentence_map.md", "Annotate the exact sentence using the numbered words; explain in Chinese."),
     "word": _load_prompt("word_explainer.md", "Explain the target word using its exact sentence and context."),
     "sentence": _load_prompt("sentence_analyzer.md", "Parse the exact supplied sentence and explain its structure."),
     "paragraph": _load_prompt("paragraph_analyzer.md", "Analyze the paragraph's main idea, logic and discourse role."),
     "article": _load_prompt("article_summarizer.md", "Summarize the supplied article excerpts without inventing facts."),
 }
-MODELS = {"word": WordResult, "sentence": SentenceResult, "paragraph": ParagraphResult, "article": ArticleResult}
+MODELS = {"word": WordResult, "sentence": SentenceResult, "sentence_map": SentenceMap, "paragraph": ParagraphResult, "article": ArticleResult}
 
 
 def chunk_paragraphs(paragraphs, max_chars: int = 4500) -> list[str]:
@@ -170,7 +172,9 @@ class AnalysisService:
                     raise ValueError("模型响应缺少 choices")
                 message = choices[0].get("message") or {}
                 parsed = self._parse_json_object(message.get("content") or "")
-                result = model_cls.model_validate(parsed).model_dump()
+                result = model_cls.model_validate(parsed, context={
+                    "sentence":payload.get("sentence"), "allow_partial":validation_repair_used
+                }).model_dump()
                 usage = response.get("usage") or {}
                 row = AIAnalysis(
                     user_id=self.user_id, article_id=article_id, version_id=version_id,
@@ -210,6 +214,12 @@ class AnalysisService:
 
     async def explain_word(self, term, sentence, context, target_exam="INTEREST", proficiency_level=3, article_id=None, version_id=None, sentence_id=None):
         return await self._run("word", {"term": term, "sentence": sentence, "context": context, "target_exam": target_exam, "proficiency_level": proficiency_level}, article_id=article_id, version_id=version_id, sentence_id=sentence_id)
+    async def map_sentence(self, sentence, context, **source):
+        payload = {"sentence":sentence, "context":context, "tokens":numbered_words(sentence)}
+        response = await self._run("sentence_map", payload, **source)
+        result = annotated(sentence, SentenceMap.model_validate(response["result"]))
+        return {**result, "cached":response["cached"]}
+
     async def analyze_sentence(self, sentence, context=None, article_id=None, sentence_id=None):
         return await self._run("sentence", {"sentence": sentence, "context": context or ""}, article_id=article_id, sentence_id=sentence_id)
     async def analyze_paragraph(self, paragraph, previous_context=None, next_context=None, article_id=None, paragraph_id=None):

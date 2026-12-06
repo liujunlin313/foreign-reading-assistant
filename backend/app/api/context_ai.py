@@ -33,7 +33,7 @@ class Question(Passage):
     question: str = Field(min_length=1, max_length=800)
 
 
-async def evidence(req, db):
+async def source_rows(req, db):
     if req.kind == "article":
         article, version = owned_edition(db, req.id, req.version)
         ai_meter.note(title=article.title)
@@ -55,6 +55,11 @@ async def evidence(req, db):
                                  offset=max(0,position-1),limit=3 if position else 2)
         edition = page["version_id"]
         parts = [(p["block_no"],None,p["body"]) for p in page["blocks"]]
+    return parts, edition, position
+
+
+async def evidence(req, db):
+    parts, edition, position = await source_rows(req, db)
     citations, selected = [], ""
     if not any(index == position for index,_,_ in parts):
         raise HTTPException(404, "所选正文块不存在")
