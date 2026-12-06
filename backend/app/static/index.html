@@ -70,7 +70,10 @@
   </div>
   <div class="inline-reader" id="readerModal" role="region" aria-labelledby="readerTitle"><section class="reader"><header class="reader-head">
   <div class="reader-heading">
-    <div class="reader-title" id="readerTitle">文章阅读</div>
+    <div class="reader-title-group">
+      <h2 class="reader-title" id="readerTitle" dir="auto" tabindex="-1">文章阅读</h2>
+      <button type="button" class="text-action title-toggle" id="toggleReaderTitle" aria-controls="readerTitle" aria-expanded="false" hidden>展开</button>
+    </div>
     <div class="reading-mode-actions">
       <button type="button" class="tool-btn" id="focusTools" aria-expanded="false" aria-controls="readingTools readerFooter">阅读工具</button>
       <button type="button" class="tool-btn" id="focusAsk" aria-controls="assistantPane">问助手</button>
@@ -161,7 +164,7 @@ async function request(url,opts={}){
   }
   return j;
 }
-async function importArticle(){const title=document.querySelector('#title').value.trim(),content=document.querySelector('#content').value.trim();if(!title||!content){alert('请填写标题和正文');return}const b=document.querySelector('#importBtn');b.disabled=true;try{const a=await request(API+'/articles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,content,source_type:'upload',source_name:'本地导入',category:'general'})});selected=a;document.querySelector('#selected').textContent='当前文章：'+a.title;document.querySelector('#importStatus').textContent='已保存';document.querySelector('#content').value='';await completeImport(a)}catch(e){document.querySelector('#importStatus').textContent='保存失败：'+e.message}finally{b.disabled=false}}
+async function importArticle(){const title=document.querySelector('#title').value.trim(),content=document.querySelector('#content').value.trim();if(!title||!content){alert('请填写标题和正文');return}const b=document.querySelector('#importBtn');b.disabled=true;try{const a=await request(API+'/articles',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({title,content,source_type:'upload',source_name:'本地导入',category:'general'})});selected=a;document.querySelector('#importStatus').textContent='已保存';document.querySelector('#content').value='';await completeImport(a)}catch(e){document.querySelector('#importStatus').textContent='保存失败：'+e.message}finally{b.disabled=false}}
 
 async function uploadArticleFile(){
   const input=document.querySelector('#articleFile'),file=input.files?.[0];
@@ -173,7 +176,6 @@ async function uploadArticleFile(){
       method:'POST',headers:{'Content-Type':'application/octet-stream'},body:file
     });
     selected=result;
-    document.querySelector('#selected').textContent='当前文章：'+result.title+'。提问时将优先参考这篇文章。';
     document.querySelector('#importStatus').textContent='文档已提取并导入文章库。';
     input.value='';await completeImport(result);
   }catch(e){document.querySelector('#importStatus').textContent='导入失败：'+e.message}

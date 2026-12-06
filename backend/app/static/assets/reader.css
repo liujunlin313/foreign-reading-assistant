@@ -27,7 +27,6 @@
   .reader-tools {gap: 5px;}
   .chapter-bar {padding: 5px 14px;}
   .reader-content {padding: 16px 18px 32px;}
-  .reader-head .reader-title {max-height: 3em; overflow: auto;}
   .reader {height: min(94dvh,900px);}
 }
 

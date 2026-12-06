@@ -115,8 +115,8 @@ async function health() {
 window.addEventListener('online', health);
 void health();
 
-document.addEventListener('reader:opened', e => {
-  element('selected').textContent = '正在读 · ' + e.detail.title;
+document.addEventListener('reader:opened', () => {
+  element('selected').textContent = '提问范围：当前文章';
   element('passagePrompts').hidden = false;
 });
 document.addEventListener('reader:closed', () => {

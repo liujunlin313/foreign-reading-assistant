@@ -3,6 +3,8 @@
   const byId = id => document.getElementById(id);
   const area = byId('readerContent');
   const modal = byId('readerModal');
+  const titleElement = byId('readerTitle');
+  const titleToggle = byId('toggleReaderTitle');
   const chapterBar = byId('chapterBar');
   const chapters = byId('bookChapters');
   const app = document.querySelector('.reading-app');
@@ -131,18 +133,38 @@
     area.onscroll = null;
   }
 
+  function setTitleExpanded(expanded) {
+    titleToggle.setAttribute('aria-expanded', String(expanded));
+    titleToggle.textContent = expanded ? '收起' : '展开';
+  }
+
+  function measureTitle() {
+    if (!titleElement.clientWidth) return;
+    const twoLines = 2 * parseFloat(getComputedStyle(titleElement).lineHeight);
+    const overflows = titleElement.scrollHeight > twoLines + 1;
+    titleToggle.hidden = !overflows;
+    if (!overflows) setTitleExpanded(false);
+  }
+
+  new ResizeObserver(measureTitle).observe(titleElement);
+  document.fonts.ready.then(measureTitle);
+  titleToggle.onclick = () => changeLayout(() => {
+    setTitleExpanded(titleToggle.getAttribute('aria-expanded') !== 'true');
+  });
+
   function show(title) {
     if (!modal.classList.contains('open')) previousFocus = document.activeElement;
     window.LinguaDesk.switchPane('read');
     byId('readerHome').hidden = true;
-    byId('readerTitle').textContent = title;
+    if (!modal.classList.contains('open') || titleElement.textContent !== title) setTitleExpanded(false);
+    titleElement.textContent = title;
     byId('readerStatus').textContent = '';
     byId('readerSource').hidden = true;
     byId('progressLabel').textContent = '';
     modal.classList.add('open');
     document.body.classList.add('reader-visible');
-    byId('readerTitle').tabIndex = -1;
-    byId('readerTitle').focus({preventScroll:true});
+    measureTitle();
+    titleElement.focus({preventScroll:true});
     byId('saveWordBtn').style.display = '';
   }
 
@@ -152,7 +174,7 @@
     const language=state.language || 'en';
     area.lang=language;
     area.dir=/^(ar|fa|he|ur)(-|$)/i.test(language)?'rtl':'auto';
-    byId('readerTitle').dir='auto';byId('saveMaterial').hidden=false;byId('openInsights').hidden=false;
+    byId('saveMaterial').hidden=false;byId('openInsights').hidden=false;
     byId('shareReading').hidden = false;byId('downloadChapter').hidden=false;
     area.replaceChildren(...rows.map(row => {
       const el = document.createElement('p');
@@ -270,7 +292,6 @@
         }
         currentArticleContent = data;
         selected = {id:data.article_id, title:data.title};
-        byId('selected').textContent = '当前文章：' + data.title;
         const state = {kind:'article', id:data.article_id, version_id:data.version_id, title:data.title, language:data.language||target.language||'en', started:Date.now(), seconds:progress.total_reading_seconds || 0};
         display(state, data.paragraphs.map(p => ({index:p.paragraph_index, id:p.id, text:p.content})), target);
       }
