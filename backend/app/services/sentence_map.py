@@ -94,8 +94,9 @@ def valid_layer(kind, spans):
 def annotated(sentence, analysis):
     tokens = list(TOKEN.finditer(sentence))
     missing, layers = [], []
-    skeleton = [locate(f,sentence,tokens) for f in analysis.skeleton]
-    if not all(s and s["role"] in CORE for s in skeleton) or not disjoint(skeleton):
+    # A model can include an introductory clause alongside correctly anchored core roles.
+    skeleton = [locate(f, sentence, tokens) for f in analysis.skeleton if f.role in CORE]
+    if not skeleton or not all(skeleton) or not disjoint(skeleton):
         missing.append("主干")
         skeleton = []
     for layer in analysis.layers:

@@ -64,6 +64,18 @@ async def test_version_source_access_cache_and_repair(db,monkeypatch):
         active_user.reset(token)
 
 
+def test_introductory_clause_does_not_discard_anchored_main_clause():
+    text = "Although it rained, we opened the window."
+    data = dict(translation="尽管下雨了，我们还是打开了窗户。", backbone="我们打开窗户。",
+                skeleton=[span("从句",1,3,"Although it rained"), span("主语",5,5,"we"),
+                          span("谓语",6,6,"opened"), span("宾语",7,8,"the window")])
+    result = annotated(text, SentenceMap(**data))
+    assert not result["unplaced"]
+    assert [text[s["start"]:s["end"]] for s in result["skeleton"]] == ["we", "opened", "the window"]
+    data["skeleton"] = data["skeleton"][:1]
+    assert annotated(text, SentenceMap(**data))["unplaced"] == ["主干"]
+
+
 def test_relative_marker_is_on_its_clause_and_not_another_who():
     text = "People who study help friends who struggle."
     data = dict(translation="用功的人帮助遇到困难的朋友。", backbone="人帮助朋友。",
