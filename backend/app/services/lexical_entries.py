@@ -27,6 +27,13 @@ def chinese_terms_by_sense():
     return terms
 
 
+def prepare_english_dictionary():
+    """Load the shared English reading tables once before accepting lookups."""
+    for name in ("en", "en-exceptions", "definitions"):
+        table(name)
+    chinese_terms_by_sense()
+
+
 @lru_cache(maxsize=1)
 def dictionary_initials():
     """Accept a spelled-out name only when WordNet links both forms to the same sense."""

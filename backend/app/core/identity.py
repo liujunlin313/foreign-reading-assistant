@@ -6,10 +6,12 @@ from contextvars import ContextVar
 from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, Request
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.models.accounts import LoginSession
+from app.models.entities import User
 
 COOKIE = "lingua_session"
 active_user: ContextVar[str | None] = ContextVar("lingua_user", default=None)
@@ -26,13 +28,24 @@ def digest(value: str) -> str:
     return hashlib.sha256(value.encode()).hexdigest()
 
 
-async def bind_identity(request: Request, db: Session = Depends(get_db)):
+def session_user(request: Request, db: Session = Depends(get_db)) -> str | None:
     token = request.cookies.get(COOKIE)
-    user = None
-    if token and len(token) <= 128:
-        session = db.get(LoginSession, digest(token))
-        if session and session.expires_at > time.time():
-            user = session.user_id
+    if not token or len(token) > 128:
+        return None
+    # The reader can spend time waiting on the book service. Release the identity
+    # connection before the route runs, and let FastAPI run this lookup in a worker.
+    query = (select(LoginSession.user_id, User.username)
+             .join(User, User.id == LoginSession.user_id)
+             .where(LoginSession.digest == digest(token), LoginSession.expires_at > time.time()))
+    with db.get_bind().connect() as connection:
+        row = connection.execute(query).first()
+    if row:
+        request.state.visit_reader = row.username
+        return row.user_id
+    return None
+
+
+async def bind_identity(request: Request, user: str | None = Depends(session_user)):
     path = request.url.path.rstrip("/")
     if request.method not in {"GET", "HEAD", "OPTIONS"}:
         origin = request.headers.get("origin")

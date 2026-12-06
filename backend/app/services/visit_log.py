@@ -8,16 +8,12 @@ import re
 import sqlite3
 import time
 
-from fastapi import Depends, Request, Response
+from fastapi import Request, Response
 from fastapi.exceptions import RequestValidationError
-from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 from starlette.exceptions import HTTPException
 
 from app.core.config import settings
-from app.core.database import get_db
-from app.core.identity import active_user
-from app.models.entities import User
 from app.services.login_history import device_label
 from app.services import ai_meter
 
@@ -99,13 +95,10 @@ def action_for(request):
                  if method == request.method and re.fullmatch(pattern, path)), None)
 
 
-async def observe(request: Request, response: Response, db: Session = Depends(get_db)):
+async def observe(request: Request, response: Response):
     if not settings.monitor_credential.get_secret_value() or not (action := action_for(request)):
         yield
         return
-    user_id = active_user.get()
-    user = db.get(User, user_id) if user_id else None
-    reader = user.username if user else None
     started = time.monotonic()
     at = int(time.time())
     trace = {"calls": []}
@@ -135,7 +128,7 @@ async def observe(request: Request, response: Response, db: Session = Depends(ge
             if trace.get("question"):
                 trace["elapsed_ms"] = round((time.monotonic()-started)*1000)
             if action != "阅读行为" or getattr(request.state, "reader_action", None):
-                await run_in_threadpool(append, getattr(request.state, "visit_reader", reader), address,
+                await run_in_threadpool(append, getattr(request.state, "visit_reader", None), address,
                                         device_label(request.headers.get("user-agent", "")),
                                         getattr(request.state, "reader_action", action), target, status, trace,
                                         trace.get("occurred_at", at), trace.get("event_key"))

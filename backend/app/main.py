@@ -8,6 +8,7 @@ from app.api.avatars import router as avatars_router
 from app.api.admin import router as admin_router
 from app.api.monitor import router as monitor_router, reader_events
 from app.services import visit_log
+from app.services.lexical_entries import prepare_english_dictionary
 from app.core.identity import bind_identity
 from fastapi.staticfiles import StaticFiles
 from app.api.insights import recommendations_router, router as insights_router
@@ -29,6 +30,7 @@ from app.api.agent_routes import router as agent_router
 @asynccontextmanager
 async def lifespan(app):
     init_db()
+    prepare_english_dictionary()
     if settings.monitor_credential.get_secret_value():
         visit_log.initialize()
     yield

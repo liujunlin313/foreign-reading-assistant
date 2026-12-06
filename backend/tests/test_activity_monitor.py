@@ -4,6 +4,8 @@ import uuid
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
 
 from app.agent.deepseek import DeepSeekClient
 from app.api.monitor import ROOT
@@ -12,6 +14,7 @@ from app.core.database import get_db
 from app.core.identity import digest
 from app.core.passwords import password_hash
 from app.main import app
+from app.models.base import Base
 from app.services import visit_log
 
 
@@ -24,6 +27,37 @@ def monitor(db, monkeypatch, tmp_path):
     client = TestClient(app, base_url="http://127.0.0.1",client=("192.0.2.23",12345))
     assert client.post(ROOT+"/login", json={"username":"monitor-test","password":"sample-secret"}).is_success
     return client
+
+
+def test_reader_releases_learning_connection_before_waiting_on_library(monitor, monkeypatch, tmp_path):
+    from app.api import library
+
+    engine = create_engine("sqlite:///" + str(tmp_path / "learning.sqlite"), pool_size=1, max_overflow=0,
+                           pool_timeout=0.2, connect_args={"check_same_thread": False})
+    Base.metadata.create_all(engine)
+
+    def session():
+        with Session(engine) as db:
+            yield db
+
+    async def library_response(path, **params):
+        # Even a one-connection pool can serve another user during the book fetch.
+        assert engine.pool.checkedout() == 0
+        with engine.connect() as other:
+            assert other.scalar(select(1)) == 1
+        return {"sections": []}
+
+    monkeypatch.setitem(app.dependency_overrides, get_db, session)
+    monkeypatch.setattr(library, "library_get", library_response)
+    try:
+        assert monitor.post("/api/v1/auth/register", json={
+            "username":"pool-reader", "password":"sample-reader-password"}).is_success
+        assert monitor.get("/api/v1/library/books/2600/contents").is_success
+        assert monitor.get("/").is_success
+        rows = visit_log.entries(None, None)
+        assert any(row["action"] == "访问阅读工作台" and row["reader"] == "pool-reader" for row in rows)
+    finally:
+        engine.dispose()
 
 
 def test_access_identity_idle_and_durable_cursor(monitor):
