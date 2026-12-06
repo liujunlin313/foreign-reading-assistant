@@ -25,21 +25,10 @@
   // Some systems begin loading installed voices only after the first request.
   speech?.getVoices();
 
-  function* chunks(text) {
-    let part = '';
-    for (const char of text) {
-      part += char;
-      if (/[.!?。！？\n]/u.test(char) || (part.length >= 120 && /\s/u.test(char)) || part.length >= 180) {
-        if (part.trim()) yield part.trim();
-        part = '';
-      }
-    }
-    if (part.trim()) yield part.trim();
-  }
-  function* page(fromBlock) {
+  function* page(fromBlock, language) {
     for (const paragraph of area.querySelectorAll('p[data-block-no]')) {
       if (Number(paragraph.dataset.blockNo) < fromBlock) continue;
-      for (const text of chunks(paragraph.textContent)) yield {paragraph, text};
+      for (const part of window.LinguaSentences.parts(paragraph.textContent,language)) yield {paragraph,...part};
     }
   }
   function cancelSpeech() {
@@ -185,7 +174,7 @@
     const tag = name => name.toLowerCase().replace(/_/g, '-');
     const sameLanguage = voices.filter(voice => tag(voice.lang).split('-')[0] === tag(language).split('-')[0]);
     const voice = sameLanguage.find(v => tag(v.lang) === tag(language)) || sameLanguage.find(v => v.default) || sameLanguage[0];
-    session = {language, voice, parts:page(location.block_no), paused:false,
+    session = {language, voice, parts:page(location.block_no,language), paused:false,
       site:!speech || !Utterance || (voices.length > 0 && !voice)};
     stop.hidden = false;
     advance();

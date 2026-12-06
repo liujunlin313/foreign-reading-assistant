@@ -16,7 +16,8 @@ function reader({language='en', voices=[{lang:'en-US'}], blocks=['First. Next!',
   const area = {after:element=>messages.push(element), querySelectorAll:()=>paragraphs,
     getBoundingClientRect:()=>({top:0,bottom:90})};
   const speech = {getVoices:()=>voices, speak:utterance=>spoken.push(utterance), cancel() {}};
-  const window = {speechSynthesis:speech, SpeechSynthesisUtterance:class { constructor(text) { this.text=text; } },
+  const window = {LinguaSentences:require('../app/static/assets/reading-sentences.js'),
+    speechSynthesis:speech, SpeechSynthesisUtterance:class { constructor(text) { this.text=text; } },
     LinguaReader:{location:()=>({language, block_no:start})}, addEventListener:(name,fn)=>listeners[name]=fn};
   const document = {getElementById:id=>id==='readerContent'?area:{after:(...buttons)=>controls.push(...buttons)},
     createElement:()=>({setAttribute(){}}), addEventListener:(name,fn)=>listeners[name]=fn};
