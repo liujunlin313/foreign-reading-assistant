@@ -1,3 +1,5 @@
+"""约定文章创建与获取的字段，并描述客户端收到的版本、段落和句子。"""
+
 from datetime import datetime
 from pydantic import BaseModel, Field, HttpUrl, ConfigDict
 from typing import Literal, Any

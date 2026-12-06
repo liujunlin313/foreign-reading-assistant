@@ -1,3 +1,5 @@
+"""集中读取学习服务的运行配置，供本机开发和容器启动共用。"""
+
 from typing import Literal
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict

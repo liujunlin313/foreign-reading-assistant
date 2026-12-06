@@ -1,3 +1,5 @@
+"""提供多个路由复用的 ORM 序列化、错误与分页模型。"""
+
 from pydantic import BaseModel, ConfigDict
 from typing import Any
 

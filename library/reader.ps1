@@ -1,3 +1,7 @@
+<#
+.SYNOPSIS
+    Run the book library CLI with the project Python environment.
+#>
 
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot

@@ -1,3 +1,4 @@
+/* 按当前读者的查词历史给正文做淡色标注，并报告读到的新位置。 */
 (() => {
   'use strict';
   const area = document.querySelector('#readerContent');

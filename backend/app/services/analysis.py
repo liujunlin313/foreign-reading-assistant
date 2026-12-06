@@ -1,3 +1,5 @@
+"""装配不同粒度的阅读分析提示，校验模型返回的学习材料。"""
+
 import json
 import hashlib
 import asyncio

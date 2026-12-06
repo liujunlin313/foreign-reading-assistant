@@ -1,3 +1,5 @@
+"""在读者可访问的材料版本上统计关键词、估计难度并生成阅读推荐。"""
+
 from collections import OrderedDict
 from threading import Lock
 from typing import Literal

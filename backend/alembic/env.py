@@ -1,3 +1,5 @@
+"""将学习库的 SQLAlchemy 元数据交给 Alembic，支持生成 SQL 和连接数据库执行迁移。"""
+
 from logging.config import fileConfig
 from alembic import context
 from sqlalchemy import engine_from_config, pool

@@ -1,3 +1,4 @@
+-- Store book versions, their ordered sections and text blocks in the long-book database.
 
 CREATE TABLE IF NOT EXISTS books (
     id integer PRIMARY KEY CHECK (id > 0),

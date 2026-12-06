@@ -1,3 +1,4 @@
+/* 渲染公共书架的筛选结果，并让读者打开或收藏指定版本。 */
 (() => {
   'use strict';
   const get = id => document.getElementById(id);

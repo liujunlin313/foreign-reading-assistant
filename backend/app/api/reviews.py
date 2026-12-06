@@ -1,3 +1,5 @@
+"""按读者的本地自然日排期，并防止跨端重试对同一张卡重复评分。"""
+
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 from uuid import UUID
@@ -57,6 +59,7 @@ def review_now():
 
 
 def next_midnight(now, days, feedback):
+    """按浏览器时区先确定到期的本地日期，再换算为 UTC 保存。"""
     zone = timezone(timedelta(minutes=feedback.utc_offset_minutes))
     if feedback.timezone_name:
         try:

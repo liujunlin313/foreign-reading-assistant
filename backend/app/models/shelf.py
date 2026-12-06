@@ -1,3 +1,5 @@
+"""保存读者书架对材料的引用和个人主题分类。"""
+
 from sqlalchemy import ForeignKey, String
 from sqlalchemy.orm import Mapped, mapped_column
 from app.models.base import Base

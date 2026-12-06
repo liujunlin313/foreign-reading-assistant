@@ -1,3 +1,5 @@
+"""约定词条、复习反馈、阅读进度和批注的对外数据格式。"""
+
 from datetime import datetime, timezone
 from pydantic import AliasChoices, BaseModel, Field, field_serializer
 from typing import Literal

@@ -1,3 +1,5 @@
+"""将共享书名匹配规则接入文章检索，复用已解析的查询。"""
+
 from functools import lru_cache
 
 from sqlalchemy import func

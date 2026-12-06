@@ -1,3 +1,7 @@
+<#
+.SYNOPSIS
+    Start the native PostgreSQL book database for development outside Docker.
+#>
 
 param([string]$PostgresBin = 'C:\Program Files\PostgreSQL\18\bin')
 $ErrorActionPreference = 'Stop'

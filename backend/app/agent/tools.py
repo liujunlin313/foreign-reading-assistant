@@ -1,3 +1,5 @@
+"""把注册的工具暴露给模型，并在执行前校验参数与调用所需的确认状态。"""
+
 from dataclasses import dataclass
 from typing import Any, Callable
 import inspect

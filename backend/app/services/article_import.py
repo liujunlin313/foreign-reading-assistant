@@ -1,3 +1,5 @@
+"""清理正文并生成版本、段落、句子和可回指原文的字符位置。"""
+
 from reading_metrics import reading_difficulty
 import hashlib
 import re

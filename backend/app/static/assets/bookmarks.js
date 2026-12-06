@@ -1,3 +1,4 @@
+/* 协调本机书签、服务器版本和位置冲突，分享链接保留明确的段落位置。 */
 (() => {
   'use strict';
   const account=window.LinguaAccount;

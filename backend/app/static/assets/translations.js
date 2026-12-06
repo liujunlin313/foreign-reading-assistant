@@ -1,3 +1,4 @@
+/* 在同一篇文章已获取的语种版本之间切换，切换材料时清空旧选项。 */
 (() => {
   'use strict';
   const label=document.getElementById('readerTranslations');

@@ -1,3 +1,4 @@
+/* 限制桌面阅读区两侧的拖动范围，在视口变化后重新约束栏宽。 */
 (() => {
   'use strict';
   const grid = document.querySelector('.reading-desk');

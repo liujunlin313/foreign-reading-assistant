@@ -1,3 +1,4 @@
+/* 按语种、英语口音和音色匹配设备语音，为朗读选取可用声音。 */
 (() => {
   'use strict';
   const tag = value => String(value || '').toLowerCase().replace(/_/g,'-');

@@ -1,3 +1,4 @@
+/* 用当前材料版本和选区发起精读提问，并把引用按钮连回原段。 */
 (() => {
   'use strict';
   const get=id=>document.getElementById(id);

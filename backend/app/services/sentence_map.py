@@ -54,6 +54,7 @@ def numbered_words(sentence):
 
 
 def locate(fragment, sentence, tokens):
+    """将模型的词序号映射为原句码点区间；有多个可能位置时返回 None。"""
     quote = fragment.quote.strip()
     if 1 <= fragment.first <= fragment.last <= len(tokens):
         start, end = tokens[fragment.first-1].start(), tokens[fragment.last-1].end()

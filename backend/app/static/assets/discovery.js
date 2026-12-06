@@ -1,3 +1,4 @@
+/* 先查本地书架，再按命中结果或读者的扩展请求发现在线候选。 */
 (() => {
   'use strict';
   const get = id => document.getElementById(id);

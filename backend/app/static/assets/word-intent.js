@@ -1,3 +1,4 @@
+/* 区分询问词义与询问指代，决定问答中的某个词是否应计入生词。 */
 (() => {
   const referenceWords = /^(it|its|itself|this|that|these|those|he|him|his|she|her|hers|they|them|their|theirs|which|who|whom|它|其|这|那)$/iu;
   const referenceQuestion = /(?:指代|代指|指的是|指什么|指谁|指向谁|先行词|refer(?:s|red)?\s+to|antecedent|stand[s]?\s+for\s+here)/iu;

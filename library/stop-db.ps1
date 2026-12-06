@@ -1,3 +1,7 @@
+<#
+.SYNOPSIS
+    Stop the native PostgreSQL book database started by the development scripts.
+#>
 
 param([string]$PostgresBin = 'C:\Program Files\PostgreSQL\18\bin')
 $ErrorActionPreference = 'Stop'

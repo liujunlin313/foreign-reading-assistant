@@ -1,3 +1,4 @@
+/* 展示到期词卡，并在反馈得到服务端确认前保留其事件标识。 */
 (() => {
   'use strict';
   const dialog=document.getElementById('reviewsDialog');
@@ -30,6 +31,7 @@
   async function submit(rating){
     if(submitting||!current)return;
     submitting=true;
+    // 重试沿用上次的事件 ID 和排期版本，避免两台设备把同一张卡推进两次。
     const key=LinguaAccount.key('review-pending');
     const pending=LinguaAccount.read(key)||{id:current.id,rating,event_id:LinguaBookmarks.uuid(),schedule_key:current.schedule_key,
       timezone_name:Intl.DateTimeFormat().resolvedOptions().timeZone,utc_offset_minutes:-new Date().getTimezoneOffset()};

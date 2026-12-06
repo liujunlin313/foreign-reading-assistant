@@ -1,3 +1,7 @@
+<#
+.SYNOPSIS
+    Check the backend environment and run its local verification steps.
+#>
 $ErrorActionPreference = "Stop"
 $Backend = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 Set-Location $Backend

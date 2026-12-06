@@ -1,3 +1,4 @@
+# Serve the reader at one origin and issue HTTPS certificates for the local network.
 {
     auto_https disable_redirects
     default_sni {$READER_HOST}

@@ -1,3 +1,7 @@
+<#
+.SYNOPSIS
+    Run the FastAPI development server in the backend virtual environment.
+#>
 param([string]$BindAddress = "127.0.0.1", [int]$Port = 8000)
 $ErrorActionPreference = "Stop"
 $Backend = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path

@@ -1,3 +1,7 @@
+<#
+.SYNOPSIS
+    Start the desktop reader and monitor page heartbeats before stopping its services.
+#>
 param(
     [ValidatePattern('^\d{1,3}(\.\d{1,3}){3}$')][string]$LanIp,
     [switch]$LocalOnly,

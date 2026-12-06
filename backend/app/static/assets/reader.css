@@ -1,3 +1,4 @@
+/* 阅读器正文、章节导航、词卡和阅读工具的布局与排版。 */
 .shelf {margin-bottom: 16px;}
 .shelf-search {display: flex; align-items: center; gap: 8px; flex-wrap: wrap;}
 .shelf-search .field {flex: 1 1 160px;}

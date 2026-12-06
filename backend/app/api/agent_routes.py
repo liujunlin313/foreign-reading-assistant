@@ -1,3 +1,5 @@
+"""接收助手提问和任务操作，向读者返回任务步骤与可显示的回复。"""
+
 import asyncio
 
 from fastapi import APIRouter, Depends, HTTPException

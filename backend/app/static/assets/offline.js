@@ -1,3 +1,4 @@
+/* 按账号保存可离线重开的材料，恢复连接时同步待提交的学习操作。 */
 (() => {
   'use strict';
   const account=LinguaAccount;

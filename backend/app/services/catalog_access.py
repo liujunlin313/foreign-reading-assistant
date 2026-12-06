@@ -1,3 +1,5 @@
+"""统一文章可见性判断，使公共版本与个人导入遵循各自的访问范围。"""
+
 from sqlalchemy import or_, select
 from app.models.catalog import PublicArticle
 from app.models.entities import Article

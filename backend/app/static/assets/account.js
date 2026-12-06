@@ -1,3 +1,4 @@
+/* 读取当前会话并在账号切换时隔离本地学习状态。 */
 (() => {
   'use strict';
   const dialog = document.getElementById('accountDialog');

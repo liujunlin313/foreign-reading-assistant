@@ -1,3 +1,5 @@
+"""约定助手任务的创建、确认和步骤查询使用的请求及响应格式。"""
+
 from pydantic import BaseModel, Field
 from typing import Any, Literal
 

@@ -1,8 +1,9 @@
+"""Make one real DeepSeek request. Never prints the API key or request headers."""
+
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-"""Make one real DeepSeek request. Never prints the API key or request headers."""
 import asyncio
 import time
 from app.agent.deepseek import DeepSeekClient, DeepSeekError

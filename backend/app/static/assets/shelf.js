@@ -1,3 +1,4 @@
+/* 维护用户的收藏与主题书架，按已保存的材料位置重新打开正文。 */
 (() => {
   'use strict';
   const dialog=document.getElementById('shelfDialog'),list=document.getElementById('savedItems'),filter=document.getElementById('savedTopic');

@@ -1,3 +1,5 @@
+"""按刊源与语种发现候选文章，获取读者选定的版本。"""
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from sqlalchemy import update

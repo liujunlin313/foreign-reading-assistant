@@ -1,3 +1,5 @@
+"""根据段落和选区恢复原句，返回可与原文对齐的句子解析。"""
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import Field
 from sqlalchemy.orm import Session

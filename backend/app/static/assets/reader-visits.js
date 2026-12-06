@@ -1,3 +1,4 @@
+/* 从页面可见性和用户交互计算阅读时段，并将事件送往监控接口。 */
 (() => {
   'use strict';
   const account = window.LinguaAccount;

@@ -59,6 +59,7 @@ async def source_rows(req, db):
 
 
 async def evidence(req, db):
+    """选区用 Unicode 码点的半开区间；每条引用保留正文版本、原段和摘录起点。"""
     parts, edition, position = await source_rows(req, db)
     citations, selected = [], ""
     if not any(index == position for index,_,_ in parts):

@@ -1,3 +1,5 @@
+"""学习服务的基础 HTTP 接口，包括文章导入、分段阅读与个人学习记录。"""
+
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from sqlalchemy import select, text, or_

@@ -1,3 +1,4 @@
+/* 调度逐句播放，在设备语音和站点音频之间选择，并处理停止与切换。 */
 (() => {
   'use strict';
   const area = document.getElementById('readerContent');

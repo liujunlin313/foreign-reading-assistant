@@ -1,3 +1,4 @@
+/* 在独立监控会话中增量读取行为记录，并按需展开问答详情。 */
 (() => {
   const get = id => document.getElementById(id);
   const base = '/monitor/admin/activity';

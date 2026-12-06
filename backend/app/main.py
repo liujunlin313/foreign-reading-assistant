@@ -1,3 +1,5 @@
+"""组装学习服务的路由和静态阅读器，并管理应用启动与关闭。"""
+
 from contextlib import asynccontextmanager
 from fastapi import Depends, FastAPI
 from app.api.bookmarks import router as bookmarks_router

@@ -1,3 +1,5 @@
+"""为当前账号选择预设头像或接收上传文件，并从头像存储读取图片。"""
+
 from hashlib import sha256
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response

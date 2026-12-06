@@ -1,3 +1,4 @@
+/* 把阅读时长归入学习日历，按天打开读过的材料。 */
 (() => {
   "use strict";
   const endpoint = "/api/v1/learning/";

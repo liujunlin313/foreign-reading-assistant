@@ -1,3 +1,5 @@
+"""汇总公共刊源的采集状态，供书架展示更新情况。"""
+
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.core.database import get_db

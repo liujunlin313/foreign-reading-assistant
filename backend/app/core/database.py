@@ -1,3 +1,5 @@
+"""管理学习库连接、请求会话及 SQLite 段落全文索引。"""
+
 from pathlib import Path
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import sessionmaker

@@ -1,3 +1,4 @@
+/* 把文章或长书的一页映射到段落，在翻页、排版和续读时维护阅读位置。 */
 (() => {
   'use strict';
   const byId = id => document.getElementById(id);

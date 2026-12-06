@@ -1,3 +1,5 @@
+"""定义材料版本、原文段落、个人词条、学习记录及助手任务的持久化关系。"""
+
 import uuid
 from datetime import datetime, timezone
 from sqlalchemy import (

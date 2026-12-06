@@ -1,3 +1,5 @@
+"""约定词、句、段和全文分析请求及其结果的字段。"""
+
 from pydantic import BaseModel, Field, ConfigDict, model_validator
 from typing import Any
 

@@ -1,8 +1,9 @@
+"""Safe configuration check: never prints secrets or their fragments."""
+
 from pathlib import Path
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-"""Safe configuration check: never prints secrets or their fragments."""
 from app.core.config import settings
 
 print(f"app_name_configured: {bool(settings.app_name)}")

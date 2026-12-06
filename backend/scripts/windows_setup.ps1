@@ -1,3 +1,7 @@
+<#
+.SYNOPSIS
+    Prepare the backend development environment and install its Python dependencies.
+#>
 param(
     [string]$PythonExe = "py",
     [string[]]$PythonArgs = @("-3.12")

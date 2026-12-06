@@ -1,3 +1,4 @@
+/* 连接正文选区、词卡、生词本和原句跳转，保留词形及出处。 */
 (() => {
   "use strict";
   const body = document.querySelector("#readerContent");

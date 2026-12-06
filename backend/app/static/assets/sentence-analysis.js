@@ -1,3 +1,4 @@
+/* 把句法解析的字符区间投回原句，让读者分层查看从句和并列成分。 */
 (() => {
   'use strict';
   const area = document.getElementById('readerContent');

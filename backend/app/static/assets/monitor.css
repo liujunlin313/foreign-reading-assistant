@@ -1,3 +1,4 @@
+/* 监控时间线和事件详情在桌面与窄屏下的显示规则。 */
 :root{color-scheme:light;font:16px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;color:#203e34;background:#f5f6ef}
 *{box-sizing:border-box}body{margin:0}main{max-width:1080px;margin:auto;padding:0 clamp(16px,4vw,54px) 24px}
 header,.heading,.tools{display:flex;align-items:center;justify-content:space-between;gap:12px}header{min-height:70px;border-bottom:1px solid #cbd4c9}

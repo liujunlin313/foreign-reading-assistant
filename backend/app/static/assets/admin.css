@@ -1,3 +1,4 @@
+/* 用于主机账号管理页的列表、详情和窄屏布局。 */
 :root {color-scheme:light;font:16px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;color:#193a30;background:#f7f8f2}
 * {box-sizing:border-box} body {margin:0} [hidden] {display:none!important}
 header,.head,footer,form {display:flex;align-items:center;gap:12px} header {justify-content:space-between;border-bottom:1px solid #d8e1d6;padding:14px clamp(16px,5vw,76px)}

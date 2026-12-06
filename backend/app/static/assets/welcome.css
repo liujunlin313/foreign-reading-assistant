@@ -1,3 +1,4 @@
+/* 续读卡的封面、段落摘录和窄屏样式。 */
 .return-card { padding: 0; border: 0; border-radius: 18px; width: min(660px, 92vw); max-height: 88dvh; color: #193b39; background: #fafaf5; box-shadow: 0 28px 80px #132b3640; }
 .return-card[open] { display: grid; grid-template-columns: minmax(132px, 36%) 1fr; }
 .return-card::backdrop { background: rgb(13 32 32 / 52%); }

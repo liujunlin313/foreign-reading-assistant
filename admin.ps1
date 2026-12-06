@@ -1,3 +1,7 @@
+<#
+.SYNOPSIS
+    Open a short-lived account administration session on the deployment host.
+#>
 $ErrorActionPreference = 'Stop'
 $state = Join-Path $PSScriptRoot '.reader-local'
 $net = Join-Path $state 'network.env'

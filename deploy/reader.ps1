@@ -1,3 +1,7 @@
+<#
+.SYNOPSIS
+    Start, inspect or stop the Compose stack and generate links for the selected LAN adapter.
+#>
 param(
     [ValidateSet('start','prepare','links','status','stop','desktop-idle')][string]$Action = 'start',
     [string]$LanIp,

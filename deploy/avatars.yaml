@@ -1,3 +1,4 @@
+# Add persistent S3-compatible storage for account avatars on the internal Compose network.
 services:
   avatar-store:
     image: minio/minio:RELEASE.2025-07-23T15-54-02Z

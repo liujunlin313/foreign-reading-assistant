@@ -1,3 +1,5 @@
+"""声明助手可调用工具的入参模型，供工具注册和参数校验共用。"""
+
 from pydantic import BaseModel, Field
 from app.agent.tools import Tool, ToolRegistry
 

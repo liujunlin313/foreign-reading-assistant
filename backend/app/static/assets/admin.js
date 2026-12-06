@@ -1,3 +1,4 @@
+/* 在主机管理会话中查询账号、登录设备和密码恢复入口。 */
 (() => {
   'use strict';
   const el = id => document.getElementById(id);

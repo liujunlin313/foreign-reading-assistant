@@ -1,3 +1,5 @@
+"""将选区词形、局部上下文与词典条目对应，保留有依据的缩略词展开。"""
+
 from functools import lru_cache
 from reader_lexicon import base_language, lookup, normalize, table
 from reader_lexicon.basic import LOCAL
