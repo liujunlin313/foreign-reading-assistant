@@ -59,24 +59,34 @@
   const credit = element("small");
   const buttons = element("div", "", "study-actions");
   const save = action("加入生词本", async () => {
-    const word = active;
-    if (!word) return;
     if (!LinguaAccount.user) { LinguaAccount.show(); return; }
-    save.disabled = true;
-    try {
-      try {
-        if(!navigator.onLine)throw new TypeError("offline");
-        await json("/vocabulary/passages","POST",word);
-        if(active===word)save.textContent="已收藏";
-      } catch(error) {
-        if(!(error instanceof TypeError))throw error;
-        await LinguaOffline.queueWord(word);
-        if(active===word)save.textContent="已在本机收藏，联网后同步";
-      }
-    } catch (error) {
-      if (active === word) { gloss.textContent = error.message; save.disabled = false; }
-    }
+    if (active) await remember(active);
   });
+  async function persist(word) {
+    if (word.actor !== LinguaAccount.user?.id) throw Error('账号已切换');
+    const {actor, loggedMeaning, savedGloss, ...payload} = word;
+    try {
+      if (!navigator.onLine) throw new TypeError('offline');
+      const saved = await json('/vocabulary/passages','POST',payload);
+      if (saved.inactive) return '已移出';
+      document.dispatchEvent(new Event('wordbook:changed'));
+      return '已记入生词本';
+    } catch (error) {
+      if (!(error instanceof TypeError) || actor !== LinguaAccount.user?.id) throw error;
+      await LinguaOffline.queueWord(payload);
+      return '已记在本机，联网后同步';
+    }
+  }
+  async function remember(word) {
+    if (!word.actor) return;
+    if (active === word) { save.disabled=true; save.textContent='正在记入…'; }
+    try {
+      const label = await persist(word);
+      if (active === word) save.textContent = label;
+    } catch {
+      if (active === word) { save.disabled=false; save.textContent='重试记入生词本'; }
+    }
+  }
   const other = element("div");
   const frequency = action("查看词频与上下文", async () => {
     if (!active) return;
@@ -136,6 +146,14 @@
   }
   function showDefinition(entry){
     const lang=entry.term_language||active.language;
+    const definition = entry.gloss_zh || entry.definition || entry.detail_en || null;
+    const changed = active.savedGloss !== definition;
+    active.definition = definition;
+    active.definition_language = entry.gloss_zh ? 'zh' : entry.definition_language || null;
+    if (changed && !LinguaWordIntent.referenceWord(active.term) && active.actor) {
+      active.savedGloss = definition;
+      void remember(active);
+    }
     const zh = entry.gloss_zh || (entry.definition_language === 'zh' ? entry.definition : '');
     const en = entry.detail_en || (entry.definition_language === 'en' ? entry.definition : '');
     gloss.lang='zh-CN';
@@ -213,7 +231,8 @@
     function choose(){
       supplementRequest?.abort();initials.open=false;
       const row=rows[choices.selectedIndex];
-      active={...word,term:row.surface,start:row.start,end:row.end,lemma:row.lemma||null,
+      active={...word,event_id:LinguaBookmarks.uuid(),actor:LinguaAccount.user?.id,
+        term:row.surface,start:row.start,end:row.end,lemma:row.lemma||null,
         definition:row.definition||null,definition_language:row.definition_language||null};
       termLabel.textContent=row.surface;termLabel.lang=word.language;termLabel.dir='auto';
       other.replaceChildren();save.disabled=false;save.textContent='加入生词本';
@@ -273,7 +292,43 @@
   wordButton.textContent = "划词查义";
   wordButton.onclick = () => showLookup(true);
   wordButton.onpointerdown = event => event.preventDefault();
-  window.LinguaWordbook={selection:()=>active,jump,dismiss:()=>{
+  function askedTarget(question, picked, loc) {
+    const actor = LinguaAccount.user?.id;
+    const term = LinguaWordIntent.target(question, picked?.term);
+    if (!actor || !term) return null;
+    if (picked?.term?.toLocaleLowerCase() === term.toLocaleLowerCase() && picked.actor === actor)
+      return {...picked};
+    const base = {actor, term, language:loc?.language || 'en', event_id:LinguaBookmarks.uuid()};
+    if (!loc) return base;
+    const escaped = term.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g, '\\$&');
+    const pattern = /^(ja|zh)(-|$)/.test(base.language) ? escaped :
+      '(?<![\\p{L}\\p{N}])' + escaped + '(?![\\p{L}\\p{N}])';
+    const matcher = new RegExp(pattern, 'iu');
+    const blocks = [...body.querySelectorAll('p[data-block-no]')];
+    const index = Math.max(0, blocks.findIndex(p => Number(p.dataset.blockNo) === loc.block_no));
+    for (const block of [...blocks.slice(index), ...blocks.slice(0,index)]) {
+      const text = block.textContent, match = matcher.exec(text);
+      if (!match) continue;
+      const start = Array.from(text.slice(0, match.index)).length;
+      return {...base, kind:loc.kind, id:String(loc.id), version_id:loc.version_id, title:loc.title,
+        section:loc.section || 0, block_no:Number(block.dataset.blockNo), paragraph_id:block.dataset.paragraphId || null,
+        text, term:match[0], start, end:start+Array.from(match[0]).length};
+    }
+    return base;
+  }
+  async function rememberAnswer(word, result) {
+    if (!word || word.actor !== LinguaAccount.user?.id || !result?.answer ||
+        ['source_only','recommendation'].includes(result.mode) || ['failed','needs_input'].includes(result.status)) return;
+    const definition = Array.from(result.answer.trim()).slice(0,2400).join('');
+    if (!definition) return;
+    const payload = {...word, definition, definition_language:/[\u3400-\u9fff]/.test(definition) ? 'zh' : 'en'};
+    if (word.kind) await persist(payload);
+    else {
+      await json('/vocabulary/asked','POST',payload);
+      document.dispatchEvent(new Event('wordbook:changed'));
+    }
+  }
+  window.LinguaWordbook={selection:()=>active,jump,askedTarget,rememberAnswer,dismiss:()=>{
     if (card.hidden) return false;
     dismiss.click();
     return true;

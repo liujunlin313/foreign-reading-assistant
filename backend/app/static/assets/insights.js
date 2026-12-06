@@ -91,13 +91,16 @@
     event.preventDefault();if(!selection)return;
     const question=get('contextQuestion').value.trim();if(!question)return;
     const serial=generation;
+    const word=LinguaWordbook.askedTarget(question,selection,loc);
     const payload={kind:loc.kind,id:String(loc.id),title:loc.title,version:loc.version_id,section:selection.section||0,
       block_no:selection.block_no,paragraph_id:selection.paragraph_id||null,start:selection.start,end:selection.end,question};
     output.textContent='正在结合原文解释…';get('contextSubmit').disabled=true;
     try{
       const answer=await request(API+'/insights/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      const saved=await LinguaWordbook.rememberAnswer(word,answer).then(()=>true,()=>false);
       if(serial!==generation)return;
       output.replaceChildren(node('p',answer.answer));
+      if(!saved)output.append(node('small','回答已保留，生词同步失败。'));
       for(const [i,cite] of (answer.citations||[]).entries()){
         const row=node('blockquote',cite.text||'');
         row.append(button('查看依据 '+(i+1),()=>{const target={...loc,...cite,version_id:cite.version_id||loc.version_id};close();LinguaReader.open(target);}));

@@ -169,6 +169,7 @@ async function sendMessage(selection) {
     const picked = selection || window.LinguaWordbook?.selection?.();
     const point = picked && loc && picked.kind === loc.kind && String(picked.id) === String(loc.id)
       && picked.version_id === loc.version_id ? picked : loc;
+    const word = window.LinguaWordbook?.askedTarget(question, picked, loc);
     addUser(question); input.value = '';
     position = LinguaChat.trackPosition(element('chatlog'));
     const passage = point && {kind:point.kind,id:String(point.id),title:loc.title,version:point.version_id,section:point.section,
@@ -179,7 +180,9 @@ async function sendMessage(selection) {
     });
     let status = '';
     if (result.status === 'failed') throw Error(result.answer || '模型调用失败');
+    const saved = window.LinguaWordbook?.rememberAnswer(word, result).catch(() => '回答已保留，生词同步失败。');
     await answerWithCitations(result,position);
+    status = await saved || '';
     if (result.mode === 'source_only') { configured = false; status = '模型未配置，已列出原文。'; }
     if (result.status === 'needs_input') status = '这项操作需要你确认。';
     modelState(configured ? '可提问' : '未配置', configured ? 'ready' : 'error', status);

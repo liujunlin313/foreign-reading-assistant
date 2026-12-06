@@ -91,7 +91,7 @@
   async function queueWord(word){
     const actor=owner();
     if(!sameActor(actor))throw Error('请登录后收藏。');
-    const key=JSON.stringify([word.kind,word.id,word.version_id,word.section,word.block_no,word.start,word.end]);
+    const key=word.event_id || JSON.stringify([word.kind,word.id,word.version_id,word.section,word.block_no,word.start,word.end]);
     await operation('readwrite',s=>s.put({owner:actor,key,word}),'words');
   }
   let syncing=false;
@@ -105,6 +105,7 @@
         if(!sameActor(actor))break;
         const res=await fetch(API+'/vocabulary/passages',{method:'POST',headers:{'Content-Type':'application/json','X-Lingua-User':actor},body:JSON.stringify(row.word)});
         if(!res.ok)break;
+        document.dispatchEvent(new Event('wordbook:changed'));
         await operation('readwrite',s=>s.delete([actor,row.key]),'words');
       }
     }catch{/* The next confirmed connection retries the same versioned selections. */}

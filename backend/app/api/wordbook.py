@@ -141,10 +141,47 @@ def save_passage(payload: Passage, db: Session = Depends(get_db)):
         if not valid:
             raise HTTPException(422, "词形与当前原文选区不匹配")
         term = payload.lemma
-    normalized = vocabulary_key(term, language)
-    actor = current_user_id()
     key = location_key(payload.kind, payload.id, payload.version_id, payload.section,
                        payload.block_no, payload.start, payload.end)
+    item = store_word(db, payload, term, language, key)
+    if item is None:
+        return {"id": None, "term": term, "inactive": True}
+    passage_id = uid()
+    added = db.execute(insert(VocabularyPassage).values(id=passage_id,
+        vocabulary_id=item.id, kind=payload.kind, material_id=payload.id, version_id=payload.version_id,
+        title=title, section=payload.section, block_no=payload.block_no, paragraph_id=payload.paragraph_id,
+        start=payload.start, end=payload.end, context_text=context).on_conflict_do_nothing())
+    if added.rowcount == 1:
+        db.add(PassageSurface(passage_id=passage_id,surface=payload.term))
+    db.commit()
+    return {"id": item.id, "term": item.term, "lookup_count": item.lookup_count}
+
+
+class AskedWord(BaseModel):
+    event_id: UUID
+    term: str = Field(min_length=1, max_length=100)
+    language: str = Field(default="en", pattern=r"^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$")
+    definition: str = Field(min_length=1, max_length=2500)
+    definition_language: Literal["en", "zh"]
+
+
+@router.post("/vocabulary/asked", status_code=201)
+def save_asked_word(payload: AskedWord, db: Session = Depends(get_db)):
+    ensure_user(db)
+    term = payload.term.strip()
+    if not term or not any(ch.isalpha() for ch in term):
+        raise HTTPException(422, "请输入单词或短语")
+    key = location_key("ask", term, payload.language, 0, 0, 0, 0)
+    item = store_word(db, payload, term, payload.language, key)
+    if item is None:
+        return {"id": None, "inactive": True}
+    db.commit()
+    return {"id": item.id, "term": item.term, "lookup_count": item.lookup_count}
+
+
+def store_word(db, payload, term, language, key):
+    normalized = vocabulary_key(term, language)
+    actor = current_user_id()
     new_id = uid()
     receipt = None
     if payload.event_id:
@@ -158,7 +195,7 @@ def save_passage(payload: Passage, db: Session = Depends(get_db)):
                 raise HTTPException(409, "该查词事件已用于其他词或位置")
             if not old or old.status == "mastered":
                 db.rollback()
-                return {"id": None, "term": term, "inactive": True}
+                return None
     if acronym_key(term):
         # Adopt an unambiguous legacy uppercase card without disturbing a
         # lowercase homograph or splitting its existing review history.
@@ -189,15 +226,7 @@ def save_passage(payload: Passage, db: Session = Depends(get_db)):
     if payload.definition_language and payload.definition and item.base_definition == payload.definition:
         db.execute(update(VocabularyLexeme).where(VocabularyLexeme.vocabulary_id == item.id)
                    .values(definition_language=payload.definition_language))
-    passage_id = uid()
-    added = db.execute(insert(VocabularyPassage).values(id=passage_id,
-        vocabulary_id=item.id, kind=payload.kind, material_id=payload.id, version_id=payload.version_id,
-        title=title, section=payload.section, block_no=payload.block_no, paragraph_id=payload.paragraph_id,
-        start=payload.start, end=payload.end, context_text=context).on_conflict_do_nothing())
-    if added.rowcount == 1:
-        db.add(PassageSurface(passage_id=passage_id,surface=payload.term))
-    db.commit()
-    return {"id": item.id, "term": item.term, "lookup_count": item.lookup_count}
+    return item
 
 
 def _excerpt(text, start, end):
