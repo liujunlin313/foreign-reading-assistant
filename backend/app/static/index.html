@@ -133,7 +133,14 @@
 <dialog class="study-dialog" id="recommendDialog" aria-labelledby="recommendTitle"><header class="study-row"><h2 id="recommendTitle">适合我的文章</h2><button type="button" class="soft" onclick="this.closest('dialog').close()">关闭</button></header><div class="study-actions"><label class="difficulty-filter">目标难度 <select id="recommendTarget"><option value="3">进阶</option></select></label><label class="difficulty-filter">语种 <select id="recommendLanguage"><option value="">全部</option></select></label></div><p id="recommendStatus" role="status"></p><div id="recommendedArticles"></div></dialog>
 <dialog class="study-dialog" id="insightsDialog" aria-labelledby="insightsTitle"><header class="study-row"><h2 id="insightsTitle">精读分析</h2><button type="button" id="closeInsights" aria-label="关闭精读弹窗" title="关闭">×</button></header>
 <p id="insightsStatus" role="status"></p><h3>文中关键词</h3><div class="study-actions" id="keywordList"></div>
-<form id="contextForm"><h3>结合原文提问</h3><blockquote dir="auto" id="contextExcerpt"></blockquote><label class="field-label">你的问题<input required maxlength="500" class="field" id="contextQuestion" placeholder="这句话中的代词指什么？"></label><button type="submit" id="contextSubmit" class="primary">解释并标出依据</button></form><div id="contextAnswer" role="status" aria-live="polite"></div></dialog>
+<form id="contextForm"><h3>结合原文提问</h3><blockquote dir="auto" id="contextExcerpt"></blockquote>
+  <label class="field-label" for="contextQuestion">你的问题</label>
+  <input required maxlength="500" class="field" id="contextQuestion" aria-describedby="fillContextQuestion">
+  <div class="study-actions">
+    <button type="submit" id="contextSubmit" class="primary">解释并标出依据</button>
+    <button type="button" id="fillContextQuestion" class="text-action" hidden>填入建议问题 <kbd>Tab</kbd></button>
+  </div>
+</form><div id="contextAnswer" role="status" aria-live="polite"></div></dialog>
 <dialog class="study-dialog" id="shelfDialog" aria-labelledby="savedHeading"><header class="study-row"><h2 id="savedHeading">主题书架</h2><button class="soft" onclick="this.closest('dialog').close()">关闭</button></header>
 <form id="saveTopicForm" hidden><p id="savedMaterialTitle" dir="auto"></p><label class="field-label">保存到主题<input class="field" maxlength="100" id="savedTopicInput" placeholder="例如 气候与能源"></label><button class="primary" type="submit">保存到书架</button></form>
 <label class="field-label">浏览主题 <select id="savedTopic"></select></label><div id="savedItems"></div><p id="shelfMessage" role="status"></p></dialog>

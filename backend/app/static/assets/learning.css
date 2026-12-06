@@ -30,6 +30,9 @@
   align-items: start;
 }
 #insightsTitle { overflow-wrap: anywhere; }
+#contextForm .study-actions { margin-top: .5rem; }
+#fillContextQuestion kbd { margin-inline-start: .15em; font-size: .85em; }
+@media (pointer: coarse) { #fillContextQuestion kbd { display: none; } }
 #closeInsights {
   display: grid;
   place-items: center;

@@ -2,7 +2,31 @@
   'use strict';
   const get=id=>document.getElementById(id);
   const dialog=get('insightsDialog'),status=get('insightsStatus'),terms=get('keywordList'),output=get('contextAnswer');
+  const questionField=get('contextQuestion'),fillQuestion=get('fillContextQuestion');
   let loc,selection,generation=0;
+  function suggestedQuestion(term) {
+    if (!term) return '这段原文主要表达了什么意思？';
+    if (LinguaWordIntent.referenceWord(term)) return '“'+term+'”在这里指什么？';
+    return '“'+term+'”在这段原文中是什么意思？';
+  }
+  function updateSuggestion() {
+    fillQuestion.hidden=Boolean(questionField.value) || !questionField.placeholder;
+  }
+  function acceptSuggestion() {
+    if (questionField.value || !questionField.placeholder) return;
+    questionField.value=questionField.placeholder;
+    questionField.focus();
+    questionField.setSelectionRange(questionField.value.length,questionField.value.length);
+    questionField.dispatchEvent(new Event('input',{bubbles:true}));
+  }
+  questionField.addEventListener('input',updateSuggestion);
+  questionField.addEventListener('keydown',event=>{
+    if (event.key!=='Tab' || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey ||
+        event.isComposing || event.repeat || questionField.value || !questionField.placeholder) return;
+    event.preventDefault();
+    acceptSuggestion();
+  });
+  fillQuestion.onclick=acceptSuggestion;
   const node=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;n.dir='auto';return n;};
   function button(text,fn){const b=node('button',text);b.type='button';b.className='soft';b.onclick=fn;return b;}
   function close(){generation++;dialog.close();}
@@ -20,7 +44,9 @@
     const block=selection?.text||paragraphAt(loc)?.textContent||'';
     const sample=selection?.term || Array.from(block).slice(0,120).join('');
     get('contextExcerpt').textContent=sample;
-    get('contextQuestion').value='';
+    questionField.value='';
+    questionField.placeholder=sample ? suggestedQuestion(selection?.term) : '';
+    updateSuggestion();
     get('contextSubmit').disabled=!sample;
     if(!selection)selection={...loc,start:0,end:Array.from(sample).length};
     get('insightsTitle').textContent='精读 · '+loc.title;
@@ -89,7 +115,7 @@
   document.addEventListener('lingua:explain-selection',open);
   get('contextForm').onsubmit=async event=>{
     event.preventDefault();if(!selection)return;
-    const question=get('contextQuestion').value.trim();if(!question)return;
+    const question=questionField.value.trim();if(!question)return;
     const serial=generation;
     const word=LinguaWordbook.askedTarget(question,selection,loc);
     const payload={kind:loc.kind,id:String(loc.id),title:loc.title,version:loc.version_id,section:selection.section||0,
@@ -99,7 +125,11 @@
       const answer=await request(API+'/insights/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const saved=await LinguaWordbook.rememberAnswer(word,answer).then(()=>true,()=>false);
       if(serial!==generation)return;
-      output.replaceChildren(node('p',answer.answer));
+      const body=document.createElement('div');
+      body.className='markdown-body';
+      body.dir='auto';
+      body.innerHTML=renderMarkdown(answer.answer);
+      output.replaceChildren(body);
       if(!saved)output.append(node('small','回答已保留，生词同步失败。'));
       for(const [i,cite] of (answer.citations||[]).entries()){
         const row=node('blockquote',cite.text||'');
