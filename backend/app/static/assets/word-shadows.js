@@ -127,6 +127,7 @@
     finally { flushing=false; }
     if (changed && actor()===owner) void refresh();
   }
+  document.addEventListener('reader:sentence-markup',display);
   document.addEventListener('reader:opened',e=>{
     reader=e.detail; observed.clear(); void refresh(); void flush();
   });

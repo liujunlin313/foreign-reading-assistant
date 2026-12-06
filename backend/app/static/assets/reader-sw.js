@@ -1,6 +1,7 @@
-const CACHE='lingua-public-reader-v19';
+const CACHE='lingua-public-reader-v20';
 const FILES=['/', '/assets/workspace.css','/assets/pane-sizes.js','/assets/workspace.js','/assets/assistant-display.js','/assets/account/avatar.js','/assets/account/avatar.css','/assets/welcome.css','/assets/welcome.js','/assets/presence.js', '/assets/reader.css','/assets/learning.css','/assets/account.js','/assets/bookmarks.js','/assets/reader.js','/assets/discovery.js','/assets/catalog.js','/assets/activity.js','/assets/wordbook.js','/assets/translations.js','/assets/offline.js','/assets/review.js','/assets/shelf.js','/assets/insights.js',
-  '/assets/word-intent.js','/assets/word-shadows.js','/assets/reader-visits.js','/assets/reading-sentences.js','/assets/reading-voices.js','/assets/read-aloud.js', ...Array.from({length:10},(_,i)=>'/assets/account/identicons/'+i+'.png')];
+  '/assets/word-intent.js','/assets/word-shadows.js','/assets/reader-visits.js','/assets/reading-sentences.js','/assets/reading-voices.js','/assets/read-aloud.js',
+  '/assets/sentence-analysis.js','/assets/sentence-analysis.css', ...Array.from({length:10},(_,i)=>'/assets/account/identicons/'+i+'.png')];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   for(const name of await caches.keys()) if(name.startsWith('lingua-public-reader-')&&name!==CACHE)await caches.delete(name);

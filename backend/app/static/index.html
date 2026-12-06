@@ -11,6 +11,7 @@
 .upload-card{margin-top:12px;padding:12px;border:1px dashed #dce9df;border-radius:12px;background:#fbfdfb}.upload-title{font-size:12px;font-weight:700;margin-bottom:5px}.upload-card input{margin-top:10px;font-size:11px}.reader-feedback{padding:5px 22px;color:#6f927b;font-size:11px;min-height:22px}.reader-tools .swatches{display:flex;gap:5px;align-items:center}</style><link rel="stylesheet" href="/assets/reader.css">
 <link rel="stylesheet" href="/assets/learning.css"><link rel="stylesheet" href="/assets/workspace.css">
 <link rel="stylesheet" href="/assets/welcome.css">
+<link rel="stylesheet" href="/assets/sentence-analysis.css">
 <link rel="stylesheet" href="/assets/account/avatar.css"></head>
 <body>
 <div class="reading-app" data-pane="read">
@@ -97,7 +98,7 @@
   <div class="composer">
     <div class="quick" id="passagePrompts" hidden>
       <button type="button" class="soft" data-prompt="请结合原文解释选中的内容或当前段落。">解释这段</button>
-      <button type="button" class="soft" data-prompt="请从选中内容或当前段落中挑一句长难句，解释它的主干、从句和中文意思。">分析长难句</button>
+      <button type="button" class="soft" id="analyzeSentence">分析长难句</button>
     </div>
     <form id="chatForm">
       <label class="sr-only" for="message">向知阅助手提问</label>
@@ -226,6 +227,7 @@ function setColor(el){LinguaReader.setStyle({color:el.dataset.color})}
 <script src="/assets/catalog.js"></script>
 <script src="/assets/word-intent.js"></script>
 <script src="/assets/wordbook.js"></script>
+<script src="/assets/sentence-analysis.js"></script>
 <script src="/assets/word-shadows.js"></script>
 <script src="/assets/translations.js"></script>
 <script src="/assets/activity.js"></script>

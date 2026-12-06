@@ -1,0 +1,47 @@
+/* Grammar overlays are opt-in, and the original text remains selectable. */
+.syntax-panel {
+  flex: 0 1 auto; overflow: auto; overscroll-behavior: contain; max-height: min(38vh, 20rem);
+  padding: .65rem clamp(1rem, 3vw, 3.25rem) .85rem;
+  color: #223c34; background: #f6f7ef; border-block-start: 1px solid #c6d3c2;
+  font: 400 .9rem/1.55 system-ui, sans-serif; text-align: start;
+}
+.syntax-panel[hidden] { display: none }
+.syntax-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem }
+.syntax-head h3, .syntax-panel h4, .syntax-panel p { margin: 0 }
+.syntax-head h3 { font-size: 1.05rem }
+.syntax-panel h4 { margin-top: .25rem; font-size: .78rem }
+.syntax-panel p + p, .syntax-panel .syntax-note { margin-top: .45rem }
+.syntax-close { width: 2.35rem; height: 2.35rem; background: transparent; color: inherit; font-size: 1.35rem }
+.syntax-tabs, .syntax-picker { display: flex; flex-wrap: wrap; gap: .4rem; margin-block: .65rem .45rem }
+.syntax-tab, .syntax-picker button {
+  padding: .35rem .65rem; border: 1px solid #a7b4a8; border-radius: .4rem; background: transparent; color: inherit;
+}
+.syntax-tab[aria-pressed=true] { background: #294e40; border-color: #294e40; color: white }
+.syntax-picker { display: grid }
+.syntax-picker button { text-align: start; font: inherit }
+.syntax-note { font-size: .82rem }
+.syntax-active .syntax-sentence { line-height: max(2.7em, 40px) }
+.syntax-box {
+  position: relative; padding: .04em .07em; border: 1px solid var(--edge); border-radius: .18em;
+  background: var(--fill); box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+.syntax-box::before {
+  content: attr(data-label); position: absolute; inset-inline-start: 0; bottom: 100%;
+  color: var(--label); font: 600 .60rem/1.1 system-ui,sans-serif; white-space: nowrap; pointer-events: none;
+}
+.syntax-tone-0 { --fill: #78a78a30; --edge: #76a487; --label: #2b6141 }
+.syntax-tone-1 { --fill: #7cacc435; --edge: #79a3ba; --label: #305c74 }
+.syntax-tone-2 { --fill: #c5a47936; --edge: #b69871; --label: #765637 }
+.syntax-link {
+  display: inline; margin: 0; padding: 0; border: none; background: transparent; color: inherit;
+  font: inherit; line-height: inherit; text-decoration: underline dotted; text-underline-offset: .2em;
+}
+.syntax-link[aria-pressed=true] { text-decoration-style: solid }
+.syntax-panel button:focus-visible, .syntax-link:focus-visible { outline: 2px solid #977b43; outline-offset: 2px }
+.night-reading .syntax-panel { color: #e4eade; background: #202d29; border-color: #48574f }
+.night-reading .syntax-box { --label: #d6e1cf }
+@media (max-width: 600px) {
+  .inline-reader:has(.syntax-panel:not([hidden])) :is(#readingTools,#readerFooter,#readerTranslations,#readerSource) { display: none }
+  .syntax-panel { padding: .4rem .9rem .6rem; max-height: 36dvh }
+  .syntax-tab, .syntax-picker button { min-height: 2.5rem }
+}
