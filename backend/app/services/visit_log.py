@@ -33,6 +33,7 @@ ACTIONS = {
     ("GET", "/learning/reviews/today"): "打开今日复习",
     ("POST", "/learning/reviews/submit"): "提交复习结果",
     ("POST", "/insights/explain"): "结合原文提问",
+    ("POST", "/reading/sentence-analysis"): "解析英文长句",
     ("POST", "/assistant/ask"): "向知阅助手提问",
     ("POST", "/agent/tasks"): "向知阅助手提问",
     ("POST", "/reader/activity"): "阅读行为",

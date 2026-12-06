@@ -62,3 +62,48 @@ async def test_version_source_access_cache_and_repair(db,monkeypatch):
         assert private.value.status_code==404
     finally:
         active_user.reset(token)
+
+
+def test_relative_marker_is_on_its_clause_and_not_another_who():
+    text = "People who study help friends who struggle."
+    data = dict(translation="用功的人帮助遇到困难的朋友。", backbone="人帮助朋友。",
+        skeleton=[span("谓语",4,4,"help")], layers=[dict(kind="从句",title="修饰朋友的定语从句",
+        explanation="who 指向 friends。", spans=[span("从句",6,7,"who struggle"),span("关联对象",5,5,"friends")])])
+    layer = annotated(text, SentenceMap(**data))["layers"][0]
+    marker = next(s for s in layer["spans"] if s["role"] == "引导词")
+    assert text[marker["start"]:marker["end"]] == "who" and marker["start"] == text.rindex("who")
+
+
+@pytest.mark.asyncio
+async def test_book_uses_edition_section_and_full_sentence(db, monkeypatch):
+    from app.api import context_ai
+
+    text = "Birds gather. " + SENTENCE
+    calls = []
+    language = "en"
+
+    async def library(path, **params):
+        calls.append((path,params))
+        if path.endswith("/contents"):
+            return {"book":{"title":"Meadow", "language":language}}
+        return {"version_id":"v2", "blocks":[{"block_no":32, "body":text}]}
+
+    async def chat(self,messages):
+        return {"choices":[{"message":{"content":json.dumps(answer())}}]}
+
+    ensure_user(db)
+    monkeypatch.setattr(context_ai, "library_get", library)
+    monkeypatch.setattr(api, "library_get", library)
+    monkeypatch.setattr(api.DeepSeekClient, "chat", chat)
+    req = api.SentenceSelection(kind="book", id="42", version="v2", section=5, block_no=32,
+                                start=text.index(SENTENCE), end=len(text), sentence=SENTENCE)
+    assert len((await api.sentence_analysis(req,db))["layers"]) == 2
+    assert calls[:2] == [("/books/42/read",dict(version="v2", section=5, offset=31, limit=3)),
+                         ("/books/42/contents",dict(version="v2"))]
+    language = "fr"
+    with pytest.raises(HTTPException) as mismatch:
+        await api.sentence_analysis(req,db)
+    assert mismatch.value.status_code == 422
+    with pytest.raises(HTTPException) as position:
+        await api.sentence_analysis(req.model_copy(update={"block_no":30}),db)
+    assert position.value.status_code == 409

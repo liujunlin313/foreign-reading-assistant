@@ -103,6 +103,13 @@ def annotated(sentence, analysis):
         if not all(spans) or not valid_layer(layer.kind,spans):
             missing.append(layer.title)
             continue
+        if (layer.kind == "从句" and ("定语" in layer.title or "关系从句" in layer.title)
+                and not any(s["role"] == "引导词" for s in spans)):
+            # A verified relative clause can start with an explicit relative pronoun.
+            body = next(s for s in spans if s["role"] == "从句")
+            marker = re.match(r"(?:who|whom|whose|which)\b", sentence[body["start"]:body["end"]], re.I)
+            if marker:
+                spans.append({"role":"引导词", "start":body["start"], "end":body["start"] + marker.end()})
         layers.append({"kind":layer.kind, "title":layer.title, "explanation":layer.explanation, "spans":spans})
     return {"sentence":sentence, "translation":analysis.translation, "backbone":analysis.backbone,
             "skeleton":skeleton, "layers":layers, "ambiguities":analysis.ambiguities, "unplaced":missing}
