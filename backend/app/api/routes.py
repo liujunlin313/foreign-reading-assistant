@@ -198,7 +198,8 @@ def crawler_fetch(payload: CrawlRequest, db: Session = Depends(get_db)):
 
 @router.get("/vocabulary", response_model=list[VocabularyRead])
 def list_vocabulary(db: Session = Depends(get_db)):
-    return db.scalars(select(Vocabulary).where(Vocabulary.user_id == current_user_id())).all()
+    return db.scalars(select(Vocabulary).where(Vocabulary.user_id == current_user_id(),
+                      Vocabulary.status != "mastered").order_by(Vocabulary.updated_at.desc())).all()
 
 def verify_source(db, article_id=None, version_id=None, paragraph_id=None, sentence_id=None):
     """Resolve a supplied passage upwards and enforce ownership and internal consistency."""

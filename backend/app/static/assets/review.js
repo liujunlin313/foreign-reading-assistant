@@ -31,9 +31,18 @@
     if(submitting||!current)return;
     submitting=true;
     const key=LinguaAccount.key('review-pending');
-    const pending=LinguaAccount.read(key)||{id:current.id,rating,event_id:LinguaBookmarks.uuid()};
+    const pending=LinguaAccount.read(key)||{id:current.id,rating,event_id:LinguaBookmarks.uuid(),schedule_key:current.schedule_key,
+      timezone_name:Intl.DateTimeFormat().resolvedOptions().timeZone,utc_offset_minutes:-new Date().getTimezoneOffset()};
     LinguaAccount.save(key,pending);
-    try{await send(pending);localStorage.removeItem(key);queue.shift();render();}
+    try{
+      const result=await send(pending);localStorage.removeItem(key);queue.shift();
+      if(!queue.length)queue=(await request(API+'/learning/reviews/today')).items;
+      render();
+      if(result.mastered){
+        document.dispatchEvent(new Event('wordbook:changed'));
+        status.textContent='已掌握，已移出生词本。 '+status.textContent;
+      }
+    }
     catch(error){status.textContent='未确认提交，重试会保留同一次评分。 '+error.message;}
     finally{submitting=false;}
   }

@@ -60,7 +60,7 @@
   const buttons = element("div", "", "study-actions");
   const save = action("加入生词本", async () => {
     if (!LinguaAccount.user) { LinguaAccount.show(); return; }
-    if (active) await remember(active);
+    if (active) { active.deferPronoun=false; await remember(active); }
   });
   async function persist(word) {
     if (word.actor !== LinguaAccount.user?.id) throw Error('账号已切换');
@@ -119,7 +119,14 @@
   buttons.append(save, frequency, networkLookup, action("结合原文解释",()=>document.dispatchEvent(new Event("lingua:explain-selection"))));
   card.append(header, gloss, fullForm, english, initials, credit, choiceLabel, buttons, other);
 
+  function finishLookup() {
+    if (active?.deferPronoun && active.actor === LinguaAccount.user?.id) {
+      active.deferPronoun=false;
+      void remember(active);
+    }
+  }
   function closeCard() {
+    finishLookup();
     clearTimeout(selectionTimer);
     supplementRequest?.abort();
     picked=null;active=null; ++selectionRequest; card.hidden = true;
@@ -231,7 +238,9 @@
     function choose(){
       supplementRequest?.abort();initials.open=false;
       const row=rows[choices.selectedIndex];
+      finishLookup();
       active={...word,event_id:LinguaBookmarks.uuid(),actor:LinguaAccount.user?.id,
+        deferPronoun:LinguaWordIntent.referenceWord(row.surface),
         term:row.surface,start:row.start,end:row.end,lemma:row.lemma||null,
         definition:row.definition||null,definition_language:row.definition_language||null};
       termLabel.textContent=row.surface;termLabel.lang=word.language;termLabel.dir='auto';
@@ -252,6 +261,7 @@
       return;
     }
     if(picked&&['id','version_id','section','block_no','start','end'].every(k=>picked[k]===word[k]))return;
+    finishLookup();
     picked=word;active=null;
     const serial=++selectionRequest;
     supplementRequest?.abort();
@@ -294,10 +304,16 @@
   wordButton.onpointerdown = event => event.preventDefault();
   function askedTarget(question, picked, loc) {
     const actor = LinguaAccount.user?.id;
+    if (picked?.deferPronoun && LinguaWordIntent.referenceQuestion(question)) {
+      picked.deferPronoun=false;
+      return null;
+    }
     const term = LinguaWordIntent.target(question, picked?.term);
     if (!actor || !term) return null;
-    if (picked?.term?.toLocaleLowerCase() === term.toLocaleLowerCase() && picked.actor === actor)
+    if (picked?.term?.toLocaleLowerCase() === term.toLocaleLowerCase() && picked.actor === actor) {
+      if(picked.deferPronoun) { picked.deferPronoun=false; void remember(picked); }
       return {...picked};
+    }
     const base = {actor, term, language:loc?.language || 'en', event_id:LinguaBookmarks.uuid()};
     if (!loc) return base;
     const escaped = term.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g, '\\$&');
@@ -319,10 +335,11 @@
   async function rememberAnswer(word, result) {
     if (!word || word.actor !== LinguaAccount.user?.id || !result?.answer ||
         ['source_only','recommendation'].includes(result.mode) || ['failed','needs_input'].includes(result.status)) return;
-    const definition = Array.from(result.answer.trim()).slice(0,2400).join('');
+    const answer = result.mode === 'agent' ? result.answer.split('\n---\n任务状态：')[0] : result.answer;
+    const definition = Array.from(answer.trim()).slice(0,2400).join('');
     if (!definition) return;
     const payload = {...word, definition, definition_language:/[\u3400-\u9fff]/.test(definition) ? 'zh' : 'en'};
-    if (word.kind) await persist(payload);
+    if (word.kind) await persist({...payload,ai_definition:definition});
     else {
       await json('/vocabulary/asked','POST',payload);
       document.dispatchEvent(new Event('wordbook:changed'));
@@ -333,6 +350,10 @@
     dismiss.click();
     return true;
   }};
+  window.addEventListener('pagehide',()=>{
+    if(active?.deferPronoun && active.actor === LinguaAccount.user?.id)
+      void LinguaOffline.queueWord({...active}).catch(()=>{});
+  });
   document.addEventListener("reader:opened", closeCard);
   document.addEventListener("reader:closed", closeCard);
 
@@ -383,7 +404,8 @@
     try {
       const words = await json("/vocabulary");
       list.replaceChildren();
-      if (!words.length) list.append(element("p","阅读时划选单词并收藏，就会出现在这里。"));
+      if (!words.length) list.append(element("p","阅读时划词，或向助手问词义，生词会自动记在这里。"));
+      else list.append(action("复习今天的生词",()=>{dialog.close();document.getElementById('openReviews').click();}));
       for (const word of words) {
         const row = element("section","","word-entry");
         const head = element("div","","study-row");
@@ -398,6 +420,7 @@
           try {
             const saved = await json("/vocabulary/"+word.id,"PATCH",{mastery_level:Number(mastery.value)});
             word.mastery_level = saved.mastery_level; status.textContent = "掌握度已保存";
+            if(saved.status==="mastered") { document.dispatchEvent(new Event('wordbook:changed')); await refresh(); }
           } catch(error) { mastery.value = word.mastery_level; status.textContent = error.message; }
         };
         head.append(mastery);
@@ -408,6 +431,7 @@
             origins.replaceChildren();
             for (const origin of rows) {
               const excerpt = element("blockquote", origin.context);
+              if(origin.ai_definition)excerpt.append(element("p","原句释义 · "+origin.ai_definition));
               excerpt.append(action("回到《"+origin.title+"》",async () => {
                 dialog.close();
                 try { await jump(origin,origin.surface||word.term); }
@@ -417,11 +441,19 @@
             }
             if (!rows.length) origins.textContent = "暂无来源记录";
           } catch(error) {status.textContent=error.message;}
-        }), action("删除",async () => {
-          try { await json("/vocabulary/"+word.id,"DELETE"); await refresh(); }
-          catch(error) { status.textContent=error.message; }
         }));
-        row.append(head,element("p",word.base_definition || "尚无基础释义"), controls,status,origins);
+        const remove = action("×",async () => {
+          try {
+            await json("/vocabulary/"+word.id,"DELETE");
+            document.dispatchEvent(new Event('wordbook:changed')); await refresh();
+          } catch(error) { status.textContent=error.message; }
+        });
+        remove.setAttribute('aria-label','从生词本移除 '+word.term);
+        remove.title='移出生词本'; head.append(remove);
+        const next = word.next_review_at ? new Date(word.next_review_at) : null;
+        const when = next && next > new Date() ? next.toLocaleDateString()+' 复习' : '今天可复习';
+        row.append(head,element('small','查词 '+word.lookup_count+' 次 · '+when),
+          element("p",word.base_definition || "尚无基础释义"), controls,status,origins);
         list.append(row);
       }
     } catch(error) { list.textContent=error.message; }

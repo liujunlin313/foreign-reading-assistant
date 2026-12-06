@@ -1,5 +1,5 @@
-from datetime import datetime
-from pydantic import AliasChoices, BaseModel, Field
+from datetime import datetime, timezone
+from pydantic import AliasChoices, BaseModel, Field, field_serializer
 from typing import Literal
 
 class VocabularyCreate(BaseModel):
@@ -18,9 +18,14 @@ class VocabularyRead(BaseModel):
     lemma: str | None = None
     definition_language: str | None = None
     base_definition: str | None = None
+    lookup_count: int = 0
     mastery_level: int
     status: str
     next_review_at: datetime | None = None
+
+    @field_serializer("next_review_at")
+    def serialize_due(self, value):
+        return value.replace(tzinfo=timezone.utc) if value and value.tzinfo is None else value
 
 class ReviewSubmit(BaseModel):
     rating: int = Field(ge=0, le=5)

@@ -1,9 +1,10 @@
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 from uuid import UUID
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import or_, select, update
 from sqlalchemy.orm import Session
 
@@ -15,11 +16,15 @@ from app.models.entities import ReviewRecord, Vocabulary
 router = APIRouter(prefix="/learning/reviews", tags=["learning"])
 
 
+def schedule_key(word):
+    return word.last_review_at.replace(tzinfo=timezone.utc).isoformat() if word.last_review_at else "new"
+
+
 @router.get("/today")
 def today(limit: int = Query(25, ge=1, le=100), db: Session = Depends(get_db)):
-    now = datetime.now(timezone.utc)
+    now = review_now()
     rows = db.scalars(select(Vocabulary).where(
-        Vocabulary.user_id == current_user_id(),
+        Vocabulary.user_id == current_user_id(), Vocabulary.status != 'mastered',
         or_(Vocabulary.next_review_at <= now,
             Vocabulary.next_review_at.is_(None) & (Vocabulary.mastery_level < 5)))
         .order_by(Vocabulary.next_review_at.asc(), Vocabulary.created_at, Vocabulary.id).limit(limit))
@@ -27,8 +32,10 @@ def today(limit: int = Query(25, ge=1, le=100), db: Session = Depends(get_db)):
     for word in rows:
         origins = sources(word.id, db)
         location = origins[0] if origins else None
-        items.append({"id": word.id, "term": word.term, "language": word.language, "definition_language":word.definition_language, "lemma":word.lemma, "definition": word.base_definition,
-                      "context": location.get("context") if location else None, "location": location})
+        definition = (location or {}).get("ai_definition") or word.base_definition
+        items.append({"id": word.id, "term": word.term, "language": word.language, "definition_language":word.definition_language, "lemma":word.lemma, "definition": definition,
+                      "context": location.get("context") if location else None, "location": location,
+                      "schedule_key":schedule_key(word)})
     return {"items": items}
 
 
@@ -36,6 +43,28 @@ class Feedback(BaseModel):
     id: str
     event_id: UUID
     rating: Literal["again", "hard", "good"]
+    schedule_key: str | None = Field(default=None, max_length=64)
+    timezone_name: str | None = Field(default=None, max_length=64)
+    utc_offset_minutes: int = Field(default=0, ge=-720, le=840)
+
+
+# Successful reviews fall on days 1, 2, 3, 7, 15 and 30 if completed on time.
+GAPS = (1, 1, 4, 8, 15)
+
+
+def review_now():
+    return datetime.now(timezone.utc)
+
+
+def next_midnight(now, days, feedback):
+    zone = timezone(timedelta(minutes=feedback.utc_offset_minutes))
+    if feedback.timezone_name:
+        try:
+            zone = ZoneInfo(feedback.timezone_name)
+        except (ZoneInfoNotFoundError, ValueError):
+            pass
+    date = now.astimezone(zone).date() + timedelta(days=days)
+    return datetime.combine(date, datetime.min.time(), zone).astimezone(timezone.utc)
 
 
 @router.post("/submit")
@@ -52,26 +81,35 @@ def submit(feedback: Feedback, db: Session = Depends(get_db)):
     if previous:
         if (previous.user_id, previous.vocabulary_id, previous.rating) != (user, feedback.id, rating):
             raise HTTPException(409, "该复习事件已用于其他反馈")
-        return {"next_review_at": previous.next_review_at.replace(tzinfo=timezone.utc), "duplicate": True}
+        graduated = previous.new_interval == 0 and previous.rating == 5
+        return {"next_review_at": None if graduated else previous.next_review_at.replace(tzinfo=timezone.utc),
+                "mastered": graduated, "duplicate": True}
     word = db.get(Vocabulary, feedback.id)
-    now = datetime.now(timezone.utc)
+    now = review_now()
+    due = word.next_review_at and word.next_review_at.replace(tzinfo=timezone.utc)
+    stale_card = feedback.schedule_key is not None and feedback.schedule_key != schedule_key(word)
+    if stale_card or word.status == "mastered" or (due and now < due):
+        db.rollback()
+        return {"next_review_at": due, "mastered": word.status == "mastered", "duplicate": True}
     old = word.review_interval or 0
-    if feedback.rating == "again":
-        interval, delay = 0, timedelta(minutes=10)
-        word.mastery_level = max(0, word.mastery_level - 1)
+    if feedback.rating == "good":
+        word.repetition_count = min(len(GAPS)+1, word.repetition_count+1)
+    elif feedback.rating == "again":
         word.repetition_count = 0
     else:
-        interval = (max(1, round(old * 1.2)) if feedback.rating == "hard"
-                    else max(old + 1, round(old * word.ease_factor)))
-        interval = min(365, interval)
-        delay = timedelta(days=interval)
-        word.repetition_count += 1
-        if feedback.rating == "good":
-            word.mastery_level = min(5, word.mastery_level + 1)
+        word.repetition_count = min(len(GAPS)-1, max(0,word.repetition_count-1))
+    graduated = word.repetition_count > len(GAPS)
+    word.mastery_level = 5 if graduated else min(4, word.repetition_count)
+    interval = 1
+    if graduated:
+        interval = 0
+    elif feedback.rating == "good":
+        interval = GAPS[word.repetition_count-1]
+    due = None if graduated else next_midnight(now, interval, feedback)
     word.review_interval = interval
-    word.last_review_at, word.next_review_at = now, now + delay
-    word.status = "mastered" if word.mastery_level == 5 else "learning"
+    word.last_review_at, word.next_review_at = now, due
+    word.status = "mastered" if graduated else "learning"
     db.add(ReviewRecord(id=event_id, user_id=user, vocabulary_id=word.id, old_interval=old,
-                        new_interval=interval, reviewed_at=now, next_review_at=now + delay, rating=rating))
+                        new_interval=interval, reviewed_at=now, next_review_at=due or now, rating=rating))
     db.commit()
-    return {"next_review_at": now + delay, "duplicate": False}
+    return {"next_review_at": due, "mastered": graduated, "duplicate": False}

@@ -66,14 +66,17 @@
     schedule();
   }
 
-  async function refresh() {
+  async function refresh(useCache=true) {
     const serial = ++loading, owner = actor();
     if (!owner) { profile=[]; clearRanges(); return; }
-    profile = store.read(store.key('word-shadows')) || [];
-    display();
+    if (useCache) {
+      profile = store.read(store.key('word-shadows')) || [];
+      display();
+    }
     try {
       const rows = await request(API+'/word-memory/active',{headers:{'X-Lingua-User':owner},cache:'no-store'});
       if (serial !== loading || actor() !== owner) return;
+      if (JSON.stringify(profile) === JSON.stringify(rows)) return;
       profile = rows;
       store.save(store.key('word-shadows'),rows);
       display();
@@ -131,6 +134,12 @@
   document.addEventListener('wordbook:changed',()=>{ if(reader) void refresh(); });
   area.addEventListener('scroll',()=>{ since.clear(); schedule(); },{passive:true});
   window.addEventListener('resize',schedule);
+  window.addEventListener('storage',event=>{
+    if(reader && event.key===store.key('word-shadows')) {
+      profile=store.read(event.key) || []; display();
+    }
+  });
+  setInterval(()=>{if(reader && !document.hidden && navigator.onLine)void refresh(false);},30000);
   window.addEventListener('online',()=>{ if(reader) void refresh(); void flush(); });
   document.addEventListener('visibilitychange',()=>{
     since.clear(); if(!document.hidden && reader) { void refresh(); void flush(); }

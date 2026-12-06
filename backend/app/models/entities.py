@@ -323,6 +323,7 @@ class StudyRecord(Base):
 class VocabularyPassage(Base):
     """The offsets are Unicode code points within one versioned paragraph."""
     __tablename__ = "vocabulary_passages"
+    ai_definition: Mapped[str | None] = mapped_column(Text)
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uid)
     vocabulary_id: Mapped[str] = mapped_column(ForeignKey("vocabularies.id", ondelete="CASCADE"), index=True)
     kind: Mapped[str] = mapped_column(String(12))

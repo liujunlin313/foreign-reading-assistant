@@ -65,8 +65,8 @@ def encounters(batch: Batch, db: Session = Depends(get_db)):
         key = location_key(hit.kind, hit.id, hit.version_id, hit.section, hit.block_no, hit.start, hit.end)
         if db.execute(insert(WordEncounter).values(vocabulary_id=hit.word_id,
                       location_key=key).on_conflict_do_nothing()).rowcount:
-            word = db.get(Vocabulary, hit.word_id)
-            word.unqueried_count += 1
-            changed |= word.unqueried_count in (5, 15)
+            count = db.scalar(update(Vocabulary).where(*eligible)
+                .values(unqueried_count=Vocabulary.unqueried_count+1).returning(Vocabulary.unqueried_count))
+            changed |= count in (5, 15)
     db.commit()
     return {"changed": changed}

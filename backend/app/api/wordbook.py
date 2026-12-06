@@ -96,6 +96,7 @@ def lookup(term: str = Query(min_length=1, max_length=100), language: str = "en"
 
 class Passage(BaseModel):
     event_id: UUID | None = None
+    ai_definition: str | None = Field(default=None, max_length=2500)
     kind: Literal["article", "book"]
     id: str = Field(min_length=1, max_length=128)
     version_id: str = Field(min_length=1, max_length=128)
@@ -153,6 +154,13 @@ def save_passage(payload: Passage, db: Session = Depends(get_db)):
         start=payload.start, end=payload.end, context_text=context).on_conflict_do_nothing())
     if added.rowcount == 1:
         db.add(PassageSurface(passage_id=passage_id,surface=payload.term))
+    if payload.ai_definition:
+        db.execute(update(VocabularyPassage).where(
+            VocabularyPassage.vocabulary_id == item.id, VocabularyPassage.kind == payload.kind,
+            VocabularyPassage.material_id == payload.id, VocabularyPassage.version_id == payload.version_id,
+            VocabularyPassage.section == payload.section, VocabularyPassage.block_no == payload.block_no,
+            VocabularyPassage.start == payload.start, VocabularyPassage.end == payload.end
+        ).values(ai_definition=payload.ai_definition))
     db.commit()
     return {"id": item.id, "term": item.term, "lookup_count": item.lookup_count}
 
@@ -253,7 +261,7 @@ def sources(vocabulary_id: str, db: Session = Depends(get_db)):
     result = [{"kind": p.kind, "id": p.material_id, "version_id": p.version_id, "title": p.title,
                "section": p.section, "block_no": p.block_no, "paragraph_id": p.paragraph_id,
                "start": p.start, "end": p.end, "context": p.context_text,
-               "surface":surface or row.term, "language":row.language} for p,surface in passages]
+               "surface":surface or row.term, "language":row.language, "ai_definition":p.ai_definition} for p,surface in passages]
     for previous in row.sources:
         article = db.get(Article, previous.article_id)
         if not can_read(db, article, current_user_id()):

@@ -20,6 +20,9 @@ def test_distinct_lookups_share_card_but_replays_do_not_count_or_revive(db):
     b = passage("B", definition="河流", definition_language="zh")
     assert save_passage(b, db)["lookup_count"] == 2
     assert len(sources(card["id"], db)) == 2
+    explanation = "此处指一条河流。"
+    save_passage(b.model_copy(update={"ai_definition":explanation}), db)
+    assert {p["id"]:p["ai_definition"] for p in sources(card["id"],db)} == {"A":None, "B":explanation}
     assert db.get(Vocabulary, card["id"]).base_definition == "河流"
     remove(card["id"], db)
     assert save_passage(b, db)["inactive"]
@@ -29,6 +32,7 @@ def test_distinct_lookups_share_card_but_replays_do_not_count_or_revive(db):
 def test_exposures_from_other_books_are_private_and_count_a_position_only_once(db):
     from app.api.reading_memory import active, encounters, Batch, Encounter
     from app.core.identity import active_user
+    db.autoflush = False  # Production sessions batch writes.
     ensure_user(db)
     for _ in range(10):
         card = save_passage(passage(), db)
