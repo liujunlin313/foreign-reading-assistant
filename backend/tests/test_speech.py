@@ -17,7 +17,7 @@ def test_site_voice_returns_seekable_uncached_wav_and_sends_text_on_stdin(monkey
     encoded = bytearray(output.getvalue())
     encoded[4:8] = encoded[40:44] = b"\x00\xff\xff\x7f"
     def run(args, **kwargs):
-        assert args[0] == "espeak-ng" and args[args.index("-v") + 1] == "en"
+        assert args[0] == "espeak-ng" and args[args.index("-v") + 1] == "en-us"
         assert kwargs["input"] == b"A short sentence." and kwargs["timeout"] == 6
         return SimpleNamespace(stdout=bytes(encoded))
     monkeypatch.setattr(speech.subprocess, "run", run)
@@ -27,12 +27,26 @@ def test_site_voice_returns_seekable_uncached_wav_and_sends_text_on_stdin(monkey
         assert wav.getnframes() == 500 and len(wav.readframes(500)) == 1000
 
 
+@pytest.mark.parametrize(("language", "gender", "expected"), [
+    ("en-GB", "male", "en-gb"), ("en-GB", "female", "en-gb+f3"),
+    ("en-US", "male", "en-us"), ("en-US", "female", "en-us+f3"),
+])
+def test_english_voice_profiles(monkeypatch, language, gender, expected):
+    def synth(args, **kwargs):
+        assert args[args.index("-v") + 1] == expected
+        return SimpleNamespace(stdout=b"RIFF" + bytes(4) + b"WAVE" + bytes(24) + b"data" + bytes(10))
+    monkeypatch.setattr(speech.subprocess, "run", synth)
+    assert speech.speech(speech.Passage(text="Last summer.", language=language, voice_gender=gender)).body
+    with pytest.raises(ValidationError):
+        speech.Passage(text="Hello.", language="en", voice_gender="other")
+
+
 def test_site_voice_limits_input_and_recovers_capacity_after_failures(monkeypatch):
     def unavailable(*args, **kwargs):
         raise FileNotFoundError
     monkeypatch.setattr(speech.subprocess, "run", unavailable)
     with pytest.raises(ValidationError):
-        speech.Passage(text="a" * 241, language="en")
+        speech.Passage(text="a" * 1201, language="en")
     for lang, status in [("xx", 422), ("en", 503), ("en", 503), ("en", 503)]:
         with pytest.raises(HTTPException) as error:
             speech.speech(speech.Passage(language=lang, text="Hello."))

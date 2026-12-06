@@ -1,5 +1,6 @@
 """Generate a short reading passage in memory with the host's offline synthesizer."""
 import struct
+from typing import Literal
 import subprocess
 from threading import BoundedSemaphore
 
@@ -10,11 +11,12 @@ router = APIRouter(tags=["learning"])
 _slots = BoundedSemaphore(2)
 _voices = {tag: tag for tag in ("en", "de", "es", "fr", "it", "nl", "pt", "el", "sv", "cs", "ko",
                                 "ja", "ar", "ru", "hi", "pl", "fi", "da", "tr", "uk", "vi")}
-_voices.update({"zh": "cmn", "pt-br": "pt-br"})
+_voices.update({"zh": "cmn", "pt-br": "pt-br", "en-us": "en-us", "en-gb": "en-gb"})
 
 
 class Passage(BaseModel):
-    text: str = Field(min_length=1, max_length=240)
+    text: str = Field(min_length=1, max_length=1200)
+    voice_gender: Literal["male", "female"] | None = None
     language: str = Field(pattern=r"^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8}){0,2}$")
 
 
@@ -24,6 +26,12 @@ def speech(passage: Passage):
     voice = _voices.get(language) or _voices.get(language.split("-")[0])
     if not voice:
         raise HTTPException(422, "站点暂无此语种的朗读语音，可在设备上安装对应语音。")
+    if passage.voice_gender:
+        if language.split("-")[0] != "en":
+            raise HTTPException(422, "音色选择仅适用于英语。")
+        # eSpeak's base English voices are male; f3 is a bundled female variant.
+        if passage.voice_gender == "female":
+            voice += "+f3"
     if not passage.text.strip():
         raise HTTPException(422, "所选段落没有可朗读的文字。")
     if not _slots.acquire(blocking=False):
